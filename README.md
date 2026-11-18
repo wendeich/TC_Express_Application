@@ -1,8 +1,9 @@
 # Ensure you have MySQL downloaded (pkg-config is important)
-- Ex: brew install mysql pkg-config
+- `brew install mysql pkg-config`
+- or windows equivalent
 
 # Also Django Python Framework
-- pip install django djangorestframework mysqlclient python-dotenv
+- qpip install django djangorestframework mysqlclient python-dotenvq
 
 # Running the DB
 The DB is created when running the project on your local environment.
