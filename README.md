@@ -3,7 +3,7 @@
 - or windows equivalent
 
 # Also Django Python Framework
-- qpip install django djangorestframework mysqlclient python-dotenvq
+- `pip install django djangorestframework mysqlclient python-dotenv`
 
 # Running the DB
 The DB is created when running the project on your local environment.
