@@ -62,3 +62,5 @@ python manage.py runserver
 - If new package added make sure to run `pip install -r requirements.txt` again
 - If adding a new package yourself, `pip install pkg-name` and then `pip freeze > requirements.txt` then make sure you commit the updated file.
 
+# Libraries
+- https://requests.readthedocs.io/en/latest/
