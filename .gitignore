@@ -1,0 +1,14 @@
+# Python 
+backend/.venv/
+__pycache__/
+*.pyc
+
+# secrets (like passwords)
+backend/.env
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS stuff
+.DS_Store
