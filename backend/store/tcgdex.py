@@ -1,13 +1,39 @@
-import json
-from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
+import requests
+from urllib.parse import quote
 
-from tcgdexsdk import Language, TCGdex
+# constants
+API_URL = "https://api.tcgdex.net/v2/en"
+TIMEOUT = 10 # seconds
 
-tcgdex = TCGdex() # Initialize with default language (English)
+s = requests.Session()
+# default accepts json
+s.headers.update({"Accept": "application/json"})
 
-# Initialize with language as string
-tcgdex = TCGdex("en")# Async usage
+def _get(path, params=None):
+    """ Helper function for GET requests to TCGDex API """
+    try:
+        r = s.get(f"{API_URL}{path}", params=params, timeout=TIMEOUT)
+    except requests.exceptions.RequestException as e: # requests raised exceptions
+        raise RuntimeError(f"Request failed: {e}")
 
-# Sync usage
-card = tcgdex.card.getSync("swsh3-136")
+    if not r.ok:
+        raise RuntimeError(f"Request failed with {r.status_code}: {r.text}")
+    return r.json()
+
+def search_card(name, limit=50):
+    """ GET request with API_URL/cards?name= """
+    """ documentation: https://tcgdex.dev/rest/filtering-sorting-pagination"""
+    results = _get("/cards", {
+        "name": name,
+        "pagination:page": 1,
+        "pagination:itemsPerPage": limit,
+    })
+    return [
+        {
+            "external_id": card["id"],
+            "name": card["name"],
+            "collector_number": card["localId"],
+            "image_url": f'{card["image"]}' if card.get("image") else None,
+        }
+        for card in results
+    ]
