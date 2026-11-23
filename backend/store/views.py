@@ -4,6 +4,7 @@ from rest_framework.response import Response
 
 
 class HealthView(APIView):
+    """ Tests database connection and returns a simple response. """
     def get(self, request):
         with connection.cursor() as cur:
             cur.execute("SELECT Product_ID, Product_Name, Quantity FROM PRODUCT")
