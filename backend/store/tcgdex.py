@@ -17,15 +17,25 @@ s = requests.Session()
 # default accepts json
 s.headers.update({"Accept": "application/json"})
 
+class APIError(Exception):
+    """ Custom exception for TCGDex API errors """
+    pass
+
+class CardNotFoundError(APIError):
+    """ Custom exception for card not found errors; no card with id """
+    pass
+
 def _get(path, params=None):
     """ Helper function for GET requests to TCGDex API """
     try:
         r = s.get(f"{API_URL}{path}", params=params, timeout=TIMEOUT)
     except requests.exceptions.RequestException as e: # requests raised exceptions
-        raise RuntimeError(f"Request failed: {e}")
+        raise APIError(f"Request failed: {e}")
 
+    if r.status_code == 404:
+        raise CardNotFoundError(path)
     if not r.ok:
-        raise RuntimeError(f"Request failed with {r.status_code}: {r.text}")
+        raise APIError(f"Request failed with {r.status_code}: {r.text}")
     return r.json()
 
 def search_card(name, limit=50):
@@ -68,7 +78,7 @@ def get_card(card_id):
     set = card["set"]
     # returns card details; rarity and image are examples of data that can be null so we use .get() to avoid error
     return {
-        "card_Set": {"set_code": set["id"], "set_name": set["name"], "game": "Pokemon"},
+        "card_set": {"set_code": set["id"], "set_name": set["name"], "game": "Pokemon"},
         "card": {
             "card_name": card["name"],
             "collector_number": card["localId"],
