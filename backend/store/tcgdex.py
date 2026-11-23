@@ -6,12 +6,24 @@ API_URL = "https://api.tcgdex.net/v2/en"
 TIMEOUT = 10 # seconds
 
 """ See https://tcgdex.dev/reference/card for flags and pricing keys"""
-VARIANTS = [
-    ("normal", "Normal", ["normal"]),
-    ("reverse", "Reverse Holofoil", ["reverse-holofoil"]),
-    ("holo", "Holofoil", ["holofoil"]),
-    ("firstEdition", "1st Edition", ["1st-edition", "1st-edition-holofoil"]),
-]
+""" TCGPlayer prices cards by finish, sometimes a card won't exist. Should get pricing data from 
+    TCGPlayer first then if not found, get it from flag finishes of TCGdex. """
+# TCGPlayer pricing keys per finish
+PRICE_KEY_FINISH = {
+    "normal": "Normal",
+    "holofoil": "Holofoil",
+    "reverse-holofoil": "Reverse Holofoil",
+    "1st-edition": "1st Edition",
+    "1st-edition-holofoil": "1st Edition Holofoil",
+}
+
+# TCGDex variant flags
+FLAG_FINISH = {
+    "normal": "Normal",
+    "holo": "Holofoil",
+    "reverse": "Reverse Holofoil",
+    "firstEdition": "1st Edition"
+}
 
 s = requests.Session()
 # default accepts json
@@ -64,16 +76,26 @@ def get_card(card_id):
     tcgplayer = (card.get("pricing", {}).get("tcgplayer", {}))
 
     variants = []
-    for flag, finish, price_keys in VARIANTS:
-        if not flags.get(flag):
-            continue # card is not in any variants listed
-        price = next((tcgplayer[key] for key in price_keys if isinstance(tcgplayer.get(key), dict)), None)
+    for key, price in tcgplayer.items():
+        if not isinstance(price, dict):
+            continue # skips if price not a dict 
         variants.append({
-            "finish": finish,
+            "finish": PRICE_KEY_FINISH.get(key, key.replace("-", " ").title()),
             "market_value": price.get("marketPrice") if price else None,
             "market_low": price.get("lowPrice") if price else None,
             "market_high": price.get("highPrice") if price else None,
         })
+
+    # nothing in TCGplayer found... defaults to TCGdex flags for finish with no market pricing data
+    if not variants:
+        for flag, finish in FLAG_FINISH.items():
+            if flags.get(flag):
+                variants.append({
+                    "finish": finish,
+                    "market_value": None,
+                    "market_low": None,
+                    "market_high": None,
+                })
 
     set = card["set"]
     # returns card details; rarity and image are examples of data that can be null so we use .get() to avoid error
