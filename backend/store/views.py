@@ -3,7 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status;
 from store import tcgdex
-from store.services import cards
+from store.services import cards, products
 
 
 class HealthView(APIView):
@@ -90,3 +90,27 @@ class ImportCardView(APIView):
         created = status.HTTP_201_CREATED if result["card_created"] else status.HTTP_200_OK
 
         return Response(result, status=created)
+
+class AddCardProductView(APIView):
+    """ POST /api/products/cards {"variant_id": {#}, "price": {#}, "image_url": "{image_url}", 
+    "grading_company": "{grading_company}", "grade": {grade}} adds a SINGLE_CARD product to the
+    database """
+    def post(self, request):
+        variant_id = request.data.get("variant_id")
+        price = request.data.get("price")
+        grading_company = request.data.get("grading_company")
+        grade = request.data.get("grade")
+        image_url = request.data.get("image_url")
+
+        if variant_id is None or price is None:
+            return Response({"error": "variant_id and price are required"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            result = products.add_card_as_product(variant_id, price, grading_company, grade, image_url)
+        except products.VariantNotFoundError as e:
+            return Response({"error": f"Variant not found: {variant_id}"}, status=status.HTTP_404_NOT_FOUND)
+        except products.ProductError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(result, status=status.HTTP_201_CREATED)
