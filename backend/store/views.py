@@ -58,3 +58,35 @@ class LoginView(APIView):
                 role = "clerk" if cur.fetchone() else "customer"
 
         return Response({"user_id": user_id, "name": name, "role": role})
+
+class TCGDexSearchView(APIView):
+    """ GET tcgdex/search?name={name_here} search TCGDex for add cards functionality """
+    def get(self, request):
+        name = request.query_params.get("name", "").strip()
+        if not name:
+            return Response({"error": "Name parameter is required; ?name="},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            return Response({"results": tcgdex.search_card(name)})
+        except tcgdex.APIError as e:
+            return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+
+            
+class ImportCardView(APIView):
+    """ POST /api/cards/import {"external_id": "{external_id}"} saves a card and price into the DB """
+    def post(self, request):
+        external_id = str(request.data.get("external_id") or "").strip()
+        if not external_id:
+            return Response({"error": "external_id is required"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = cards.import_card(external_id)
+        except tcgdex.CardNotFoundError:
+            return Response({"error": f"Card with external_id '{external_id}' not found"},
+                            status=status.HTTP_404_NOT_FOUND)
+        except tcgdex.APIError as e:
+            return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+        
+        created = status.HTTP_201_CREATED if result["card_created"] else status.HTTP_200_OK
+
+        return Response(result, status=created)
