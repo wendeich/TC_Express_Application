@@ -16,6 +16,17 @@ class HealthView(APIView):
 
         return Response({"status": "ok", "products": len(rows)})
 
+class ProductListView(APIView):
+    """ Returns a list of all products in the database """
+    def get(self, request):
+        with connection.cursor() as cur:
+            cur.execute("SELECT Product_ID, Product_Name, Price, Quantity, Image_URL " 
+                        "FROM PRODUCT ORDER BY Product_Name"
+                        )
+            cols = [c[0] for c in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        return Response(rows)
+
 class LoginView(APIView):
     """ Checks email/password and returns the user_id, name, and role """
     def post(self, request):

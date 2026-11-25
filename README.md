@@ -64,3 +64,21 @@ python manage.py runserver
 
 # Libraries
 - https://requests.readthedocs.io/en/latest/
+
+# Frontend setup (Uses react + Vite)
+In a second terminal:
+```
+cd frontend
+npm install
+npm run dev
+```
+If all goes well and **both servers are running at the same time**, the vite development server will forward all `/api/...' requests to 
+Django on port 8000 (setup in `server.proxy` and `vite.config.js`).
+
+Run `npm install` again anytime `package.json` changes post pull.
+
+The above commands are written for windows, specifics may differ on a different operating system. If it is getting mad at you saying mysql, source,
+or npm are not recognized, ensure you've installed Node.js, and are using the latest versions of MySql that you can find online. Be sure that you
+are cd into the frontend, as it will not work if you aren't.
+
+Errors and tracebacks for api functions show up in the `runserver` terminal for the backend.
