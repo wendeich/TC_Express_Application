@@ -1,6 +1,7 @@
 from django.db import connection
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework import status;
 
 
 class HealthView(APIView):
@@ -14,3 +15,33 @@ class HealthView(APIView):
             print(row)          # appears in the runserver terminal
 
         return Response({"status": "ok", "products": len(rows)})
+
+class LoginView(APIView):
+    """ Checks email/password and returns the user_id, name, and role """
+    def post(self, request):
+        email = request.data.get("email", "")
+        password = request.data.get("password", "")
+
+        if not email or not password:
+            return Response({"error": "Email and password are required"},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT User_ID, F_Name FROM USER_ACCOUNT WHERE Email = %s AND Pass_Hash = %s",
+                [email, password] )
+            
+            row = cur.fetchone()
+            if row is None:
+                return Response({"error": "Invalid email or password"},
+                                status=status.HTTP_401_UNAUTHORIZED)
+            user_id, name = row
+
+            cur.execute("SELECT 1 FROM MANAGER WHERE User_ID = %s", [user_id])
+            if cur.fetchone():
+                role = "manager"
+            else:
+                cur.execute("SELECT 1 FROM CLERK WHERE User_ID = %s", [user_id])
+                role = "clerk" if cur.fetchone() else "customer"
+
+        return Response({"user_id": user_id, "name": name, "role": role})
