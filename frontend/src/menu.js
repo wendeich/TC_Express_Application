@@ -2,7 +2,7 @@ const STAFF = ["clerk", "manager"];
 
 // when roles = null, this means ANYBODY (including not logged in) can access the page.
 export const MENU = [
-    { label: "Product Catalog",                 path: "/",                  roles: null },
+    { label: "Product Catalog",                 path: "/products",                  roles: null },
     { label: "My Account",                      path: "/account",           roles: ["customer", "clerk", "manager"] },
     { label: "My Cart",                         path: "/cart",              roles: ["customer"] },
     { label: "Order History",                   path: "/orders",            roles: ["customer"] },
