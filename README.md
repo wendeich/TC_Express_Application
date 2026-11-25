@@ -82,3 +82,29 @@ or npm are not recognized, ensure you've installed Node.js, and are using the la
 are cd into the frontend, as it will not work if you aren't.
 
 Errors and tracebacks for api functions show up in the `runserver` terminal for the backend.
+
+# Trade Offer Valuations
+Aiming for simple for this project
+
+`Trade Offer = Market_Price x (1 - Margin) x Demand x Supply`
+- Market_Price : TCGPlayer market price
+- Margin : set gross profit margin
+- Demand : based on card popularity
+- Supply : based on current shop inventory
+
+### Demand
+- High : 1.10
+- Normal : 1.00
+- Low : 0.90
+
+### Supply
+- 0-2 copies : 1.10
+- 3-5 copies : 1.00
+- 6+ copies : 0.90
+
+### Bundled Trading Pricing
+`Bundle Offer = SUM(Individual Offers) x Bundle Factor
+- 1-4 cards : 1.00
+- 5-9 cards : 0.95
+- 10-24 : 0.90
+- 25+ cards : 0.85
