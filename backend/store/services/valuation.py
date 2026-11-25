@@ -23,6 +23,10 @@ def bundle_factor(total_cards_in_bundle):
     
     return Decimal("0.85")
 
+def _convert_to_str(value):
+    """ Helper function to convert values to string after rounding to 2 decimal places """
+    return str(value.quantize(CENTS))
+
 def calculate_trade_valuation(items, rule, rule_id=None):
     """ Calculates trade valuation based on Market_Price x (1-Margin) x Demand_Multiplier x Supply_Multiplier per card """
     if not items:
@@ -76,7 +80,23 @@ def calculate_trade_valuation(items, rule, rule_id=None):
     bundle = bundle_factor(total_cards)
     final_offer = (subtotal * bundle).quantize(CENTS, ROUND_HALF_UP)
 
-    #TODO TRADE_VALUATION.Valuation_Notes
+    rule_label = f"Rule {rule_id}" if rule_id is not None else "Rule"
+    rule_factor_formatted = format(rule_factor.normalize(), 'f') #.normalize() to remove trailing zeros
+    notes = [
+        f"{rule_label}: Margin={margin}, Demand={demand}, Supply={supply}",
+        f"Rule Factor: (1-{margin}) * {demand} * {supply} = {rule_factor_formatted}",
+    ]
+
+    for offer in individual_offers:
+        notes.append(
+            f"{offer['product_name']}, quantity x{offer['quantity']}: "
+            f"{_convert_to_str(offer['market_value'])} * {rule_factor_formatted} * {offer['quantity']} = {_convert_to_str(offer['trade_offer'])}"
+        )
+    
+    notes.append(f"Subtotal: {_convert_to_str(subtotal)}")
+    notes.append(f"Bundle Factor: {bundle} for {total_cards} cards")
+    notes.append(f"Final Offer: {_convert_to_str(final_offer)}")
+    valuation_notes = "\n".join(notes)
 
     return {
         "offer": final_offer,
@@ -84,4 +104,5 @@ def calculate_trade_valuation(items, rule, rule_id=None):
         "bundle_factor": bundle,
         "total_cards": total_cards,
         "individual_offers": individual_offers,
+        "notes": valuation_notes
     }
