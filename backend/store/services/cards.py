@@ -62,7 +62,14 @@ def import_card(external_id):
                 
             variants.append({"variant_id": variant_id, "finish": var["finish"], "market_value": var["market_value"], "price_saved": price})
 
-    return {"card_id": card_id, "external_id": card["external_id"], "card_name": card["card_name"], 
-            "set_code": card_set["set_code"], "set_created": set_created, "card_created": card_created, 
-            "image_url": data["image_url"], "variants": variants}
+    return {
+        "card_id": card_id,
+        "external_id": card["external_id"], 
+        "card_name": card["card_name"], 
+        "set_code": card_set["set_code"], 
+        "set_created": set_created, 
+        "card_created": card_created, 
+        "image_url": data["image_url"], 
+        "variants": variants
+        }
            
