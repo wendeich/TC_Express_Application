@@ -1,5 +1,6 @@
 from django.db import connection, transaction
 from store import tcgdex
+import store.constants as constants
 
 def import_card(external_id):
     """ Imports cards from TCGdex API onto the local database """
@@ -40,14 +41,14 @@ def import_card(external_id):
         variants = []
         for var in data["variants"]:
             cursor.execute(
-                "SELECT Variant_ID FROM CARD_VARIANT WHERE Card_ID = %s AND Finish = %s AND Language = 'EN'",
-                [card_id, var["finish"]]
+                "SELECT Variant_ID FROM CARD_VARIANT WHERE Card_ID = %s AND Finish = %s AND Language = '%s'",
+                [card_id, var["finish"], constants.DEFAULT_LANGUAGE]
             )
             row = cursor.fetchone()
             if row is None:
                 cursor.execute(
-                    "INSERT INTO CARD_VARIANT (Card_ID, Finish, Language) VALUES (%s, %s, 'EN')",
-                    [card_id, var["finish"]]
+                    "INSERT INTO CARD_VARIANT (Card_ID, Finish, Language) VALUES (%s, %s, '%s')",
+                    [card_id, var["finish"], constants.DEFAULT_LANGUAGE]
                 )
                 variant_id = cursor.lastrowid
             else: # variant already exists, update it
@@ -57,7 +58,7 @@ def import_card(external_id):
             if price:
                 cursor.execute(
                     "INSERT INTO CARD_MARKET_PRICE (Variant_ID, Market_Value, Market_Low, Market_High, Source) VALUES (%s, %s, %s, %s, %s)",
-                    [variant_id, var["market_value"], var["market_low"], var["market_high"], "TCGdex"]
+                    [variant_id, var["market_value"], var["market_low"], var["market_high"], constants.PRICE_SOURCE_TCGDEX]
                 )
                 
             variants.append({"variant_id": variant_id, "finish": var["finish"], "market_value": var["market_value"], "price_saved": price})

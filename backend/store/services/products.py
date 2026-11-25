@@ -1,6 +1,7 @@
 from django.db import connection, transaction
 # decimal matches our DB Values ex; DECIMAL(10, 2)
 from decimal import Decimal, InvalidOperation
+import store.constants as constants
 
 GRADING_COMPANIES = ("PSA", "BGS")
 
@@ -13,7 +14,7 @@ class VariantNotFoundError(LookupError):
 def add_card_as_product(variant_id, price, grading_company=None, grade=None, image_url=None):
     """ Adds a SINGLE_CARD PRODUCT to the database """
     try:
-        price = Decimal(str(price)).quantize(Decimal("0.01"))  # rounds to 2 decimal places as in schema
+        price = Decimal(str(price)).quantize(constants.CENTS)  # rounds to 2 decimal places as in schema
     except (TypeError, ValueError, InvalidOperation):
         raise ProductError(f"Product must be a numerical value, got {price}")
     if not price.is_finite() or price < 0:
@@ -26,11 +27,11 @@ def add_card_as_product(variant_id, price, grading_company=None, grade=None, ima
         raise ProductError(f"grading_company must be one of {', '.join(GRADING_COMPANIES)}, got {grading_company}")
     if grade is not None:
         try:
-            grade = Decimal(str(grade)).quantize(Decimal("0.1"))  # rounds to 1 decimal place as in schema
+            grade = Decimal(str(grade)).quantize(constants.GRADE_PRECISION)  # rounds to 1 decimal place as in schema
         except (TypeError, ValueError, InvalidOperation):
             raise ProductError(f"Grade must be a numerical value, got {grade}")
-        if not grade.is_finite() or not (1 <= grade <= 10):
-            raise ProductError(f"Grade must be between 1 and 10, got {grade}")
+        if not grade.is_finite() or not (constants.GRADE_MIN <= grade <= constants.GRADE_MAX):
+            raise ProductError(f"Grade must be between {constants.GRADE_MIN} and {constants.GRADE_MAX}, got {grade}")
 
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(

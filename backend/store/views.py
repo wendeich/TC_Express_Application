@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework import status;
 from store import tcgdex
 from store.services import cards, products
-
+import store.constants as constants
 
 class HealthView(APIView):
     """ Tests database connection and returns a simple response. """
@@ -52,10 +52,10 @@ class LoginView(APIView):
 
             cur.execute("SELECT 1 FROM MANAGER WHERE User_ID = %s", [user_id])
             if cur.fetchone():
-                role = "manager"
+                role = constants.MANAGER_ROLE
             else:
                 cur.execute("SELECT 1 FROM CLERK WHERE User_ID = %s", [user_id])
-                role = "clerk" if cur.fetchone() else "customer"
+                role = constants.CLERK_ROLE if cur.fetchone() else constants.CUSTOMER_ROLE
 
         return Response({"user_id": user_id, "name": name, "role": role})
 
