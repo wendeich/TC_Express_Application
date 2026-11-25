@@ -72,7 +72,7 @@ cd frontend
 npm install
 npm run dev
 ```
-If all goes well and **both servers are running at the same time**, the vite development server will forward all `/api/...' requests to 
+If all goes well and **both servers are running at the same time**, the vite development server will forward all '/api/...' requests to 
 Django on port 8000 (setup in `server.proxy` and `vite.config.js`).
 
 Run `npm install` again anytime `package.json` changes post pull.
