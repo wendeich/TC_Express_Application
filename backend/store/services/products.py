@@ -3,8 +3,6 @@ from django.db import connection, transaction
 from decimal import Decimal, InvalidOperation
 import store.constants as constants
 
-GRADING_COMPANIES = ("PSA", "BGS")
-
 class ProductError(ValueError):
     """ Bad product data was provided """
 
@@ -23,8 +21,8 @@ def add_card_as_product(variant_id, price, grading_company=None, grade=None, ima
     grading_company = grading_company.strip().upper() if grading_company else None
     if (grading_company is None) != (grade is None):
         raise ProductError("Both grading_company and grade must be provided")
-    if grading_company and grading_company not in GRADING_COMPANIES:
-        raise ProductError(f"grading_company must be one of {', '.join(GRADING_COMPANIES)}, got {grading_company}")
+    if grading_company and grading_company not in constants.GRADING_COMPANIES:
+        raise ProductError(f"grading_company must be one of {', '.join(constants.GRADING_COMPANIES)}, got {grading_company}")
     if grade is not None:
         try:
             grade = Decimal(str(grade)).quantize(constants.GRADE_PRECISION)  # rounds to 1 decimal place as in schema

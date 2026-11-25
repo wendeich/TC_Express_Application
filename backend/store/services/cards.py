@@ -41,13 +41,13 @@ def import_card(external_id):
         variants = []
         for var in data["variants"]:
             cursor.execute(
-                "SELECT Variant_ID FROM CARD_VARIANT WHERE Card_ID = %s AND Finish = %s AND Language = '%s'",
+                "SELECT Variant_ID FROM CARD_VARIANT WHERE Card_ID = %s AND Finish = %s AND Language = %s",
                 [card_id, var["finish"], constants.DEFAULT_LANGUAGE]
             )
             row = cursor.fetchone()
             if row is None:
                 cursor.execute(
-                    "INSERT INTO CARD_VARIANT (Card_ID, Finish, Language) VALUES (%s, %s, '%s')",
+                    "INSERT INTO CARD_VARIANT (Card_ID, Finish, Language) VALUES (%s, %s, %s)",
                     [card_id, var["finish"], constants.DEFAULT_LANGUAGE]
                 )
                 variant_id = cursor.lastrowid
