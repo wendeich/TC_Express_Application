@@ -102,6 +102,8 @@ Aiming for simple for this project
 - 3-5 copies : 1.00
 - 6+ copies : 0.90
 
+Demand and Supply tiers above acts as guidelines for managers in setting valuation rules.
+
 ### Bundled Trading Pricing
 `Bundle Offer = SUM(Individual Offers) x Bundle Factor
 - 1-4 cards : 1.00
