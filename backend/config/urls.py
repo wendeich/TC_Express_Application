@@ -15,7 +15,11 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.urls import path, include
+from store.exceptions import custom_json_404, custom_json_500
 
 urlpatterns = [
     path('api/', include('store.urls')),
 ]
+
+handler404 = custom_json_404
+handler500 = custom_json_500
