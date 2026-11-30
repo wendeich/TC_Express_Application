@@ -1,9 +1,9 @@
-from django.db import connection
+from django.db import connection, transaction
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from store import tcgdex
-from store.services import cards, products
+from store.services import cards, products, functions
 import store.constants as constants
 
 class HealthView(APIView):
@@ -114,3 +114,147 @@ class AddCardProductView(APIView):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(result, status=status.HTTP_201_CREATED)
+
+# Trades
+
+class TradeCreateView(APIView):
+    """ POST /api/trades {"customer_id": {#}, "employee_id": {#},
+        "items_in": [{"product_id": {#}, "quantity": {#}}], "items_out": [{"product_id": {#}, "quantity": {#}}],
+        "rule_id": {#} (OPTIONAL), "notes": {TEXT} (OPTIONAL)}
+        
+        creates a PENDING trade and values it """
+    def post(self, request):
+        data = request.data
+        try:
+            customer_id = _id_required_response(data, "customer_id")
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+            cards = _trade_cards(data)
+            rule_ids = _optional_trade_rule(data)
+
+            with transaction.atomic():
+                transaction_id = functions.create_trade(customer_id, employee_id, 0, cards)
+                result = functions.apply_trade_valuation(transaction_id, rule_ids, data.get("notes"))
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response(result, status=status.HTTP_201_CREATED)
+
+class TradeValuationView(APIView):
+    """ POST /api/trades/<id>/valuation {"rule_id": {#} (OPTIONAL), "notes": {TEXT} (OPTIONAL)}
+
+        values a PENDING trade again """
+    def post(self, request, transaction_id):
+        try:
+            result = functions.apply_trade_valuation(
+                    transaction_id, _optional_trade_rule(request.data), request.data.get("notes")
+                )
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response(result)
+
+class TradeApproveView(APIView):
+    """ POST /api/trades/<id>/approve {"approver_id": {#}}
+
+        managers approve any amount; clerks up to their Approval_Limit """
+    def post(self, request, transaction_id):
+        try:
+            approver_id = _id_required_response(request.data, "approver_id")    # TODO: login dependent
+            new_status = functions.approve_trade(transaction_id, approver_id)
+        except ValueError as e:
+            return _error_response(e)
+        body = {"transaction_id": transaction_id, "approval_status": new_status}
+        if new_status == constants.TRADE_PENDING:
+            body["message"] = "Offer is over your approval limit; a manager must approve it"
+
+        return Response(body)
+
+class TradeRejectView(APIView):
+    """ POST /api/trades/<id>/reject {"approver_id": {#}} 
+    
+        rejects a PENDING trade """
+    def post(self, request, transaction_id):
+        try:
+            approver_id = _id_required_response(request.data, "approver_id")    # TODO: login dependent
+            functions.reject_trade(transaction_id, approver_id)
+        except ValueError as e:
+            return _error_response(e)
+            
+        return Response({"transaction_id": transaction_id, "approval_status": constants.TRADE_REJECTED})
+
+class PendingTradesView(APIView):
+    """ GET /api/trades/pending: trades waiting for approval """
+    def get(self, request):
+        return Response(functions.view_pending_trades())
+
+class TradeCompleteView(APIView):
+    """ POST /api/trades/<id>/complete {"employee_id": {#}},
+        "payments": [{"payment_type": "CASH", "amount_paid": {#}}]}
+
+        store credit is added automatically when the store owes the customer """
+    def post(self, request, transaction_id):
+        try:
+            employee_id = _id_required_response(request.data, "employee_id")    # TODO: login dependent
+            payments = request.data.get("payments") or []
+            if not isinstance(payments, list):
+                raise ValueError("payments must be a list")
+            for p in payments:
+                if not isinstance(p, dict) or p.get("payment_type") not in constants.PAYMENT_TYPES \
+                        or p.get("amount_paid") is None:
+                    raise ValueError(f"each payment needs a payment_type and an amount_paid")
+            receipt_no = functions.complete_trade(transaction_id, employee_id, payments)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"transaction_id": transaction_id, "receipt_no": receipt_no})
+
+# Helpers for errors and value checks
+
+def _error_response(e):
+    """ Originates from functions.py, 404 if not found, 400 otherwise """
+    code = status.HTTP_404_NOT_FOUND if "not found" in str(e) else status.HTTP_400_BAD_REQUEST
+
+    return Response({"error": str(e)}, status=code)
+
+def _id_required_response(data, key):
+    """ Validates for required transaction_id """
+    value = data.get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValueError(f"{key} must be a positive number greater than 0")
+
+    return value
+
+def _optional_trade_rule(data):
+    """ Validates for optional trade_rule_id """
+    value = data.get("rule_id")
+    if value is not None:
+        return [_id_required_response(data, "rule_id")]
+
+    return None
+
+def _trade_cards(data):
+    """ Validates that there are valid cards in the trade list"""
+    cards = []
+
+    for key, direction in(("items_in", constants.ITEM_DIRECTION_IN), 
+                          ("items_out", constants.ITEM_DIRECTION_OUT)):
+
+        items = data.get(key) or []
+        if not isinstance(items, list):
+            raise ValueError(f"{key} must be a list")
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError(f"each item in {key} must have product_id and quantity")
+
+            # add card to list, with product id and quantity defaults to 1 if not given
+            cards.append({
+                "product_id": _id_required_response(item, "product_id"),
+                "quantity": _id_required_response(item, "quantity") if "quantity" in item else 1,
+                "direction": direction
+            })
+
+    # validate that the store is getting a card for a trade
+    if not any(c["direction"] == constants.ITEM_DIRECTION_IN for c in cards):
+        raise ValueError("at least one item_in is required for a trade")
+
+    return cards
