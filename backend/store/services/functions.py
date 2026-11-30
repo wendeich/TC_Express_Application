@@ -592,6 +592,12 @@ def reject_trade(transaction_id, approver_id):
             [approver_id, constants.TRADE_REJECTED, transaction_id],
         )
 
+        # when rejected, update status to voided
+        cur.execute(
+            "UPDATE STORE_TRANSACTION SET Status = %s WHERE Transaction_ID = %s",
+            [constants.TRANSACTION_VOIDED, transaction_id],
+        )
+
 
 def view_pending_trades():
     with connection.cursor() as cur:
