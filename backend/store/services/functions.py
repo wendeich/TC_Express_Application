@@ -75,8 +75,9 @@ def record_payment(transaction_id, payment_type, amount_paid, customer_id=None):
 
 def update_inventory(product_id, user_id, quantity_change, item_id=None):
     # item_id is null when its a manual restock
+    # locks on row until transaction committed
     with transaction.atomic(), connection.cursor() as cur:
-        cur.execute("SELECT Quantity FROM PRODUCT WHERE Product_ID = %s", [product_id])
+        cur.execute("SELECT Quantity FROM PRODUCT WHERE Product_ID = %s FOR UPDATE", [product_id])
         row = cur.fetchone()
         if not row:
             raise ValueError("product not found")
@@ -724,7 +725,7 @@ def process_return(sale_id, employee_id, reason, returned_items):
 
 def view_inventory():
     with connection.cursor() as cur:
-        cur.execute("SELECT Product_Name, Quantity FROM PRODUCT ORDER BY Quantity")
+        cur.execute("SELECT Product_ID,Product_Name, Quantity FROM PRODUCT ORDER BY Quantity")
         return _rows(cur)
 
 
