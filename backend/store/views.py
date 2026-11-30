@@ -209,6 +209,132 @@ class TradeCompleteView(APIView):
 
         return Response({"transaction_id": transaction_id, "receipt_no": receipt_no})
 
+# SAles views
+
+class CreateSaleView(APIView):
+    """ POST /api/sales {"customer_id": {#}, "employee_id": {#},
+        "items": [{"product_id": {#}, "quantity": {#}} ...], 
+        "payments": [{"payment_type": "CASH", "amount_paid": {#}} ...]}
+
+        creates a PENDING sale and checks that the items are in stock """
+    def post(self, request):
+        data = request.data
+        try:
+            customer_id = _id_required_response(data, "customer_id")
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+            
+            items = _sale_items(data)
+
+            check_in_stock(items)
+
+            transaction_id = functions.create_in_store_sale(customer_id, employee_id, items)
+        except ValueError as e:
+            return _error_response(e)
+
+        total = functions.recalculate_transaction_total(transaction_id)
+
+        return Response({"transaction_id": transaction_id, "total_amount": total},
+                        status=status.HTTP_201_CREATED)
+
+class CompleteSaleView(APIView):
+    """ POST /api/transactions/<id>/complete {"employee_id": {#},
+        "payments": [{"payment_type": "CASH", "amount_paid": {#}} ...]}
+
+        completes a PENDING sale and checks that the payments are sufficient """
+    def post(self, request, transaction_id):
+        data = request.data
+        try:
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+            payments = _payment_items(data)
+
+            with transaction.atomic(), connection.cursor() as cur:
+                total, customer_id = _lock_pending_sale(cur, transaction_id)
+
+                for p in payments:
+                    functions.record_payment(transaction_id, p["payment_type"], p["amount_paid"], customer_id)
+                
+                # reutnrs formatted receipt number as per format below
+                receipt_no = functions.complete_sale(transaction_id, employee_id, f"R-{transaction_id:06d}")
+        except ValueError as e:
+            return _error_response(e)
+        
+        paid = sum(Decimal(p["amount_paid"]) for p in payments)
+
+        return Response({"transaction_id": transaction_id, "receipt_no": receipt_no, "total": total, "paid": paid})
+
+# should this record employee id?
+class VoidTransactionView(APIView):
+    """ POST /api/transactions/<id>/void {"employee_id": {#}}
+    
+        voids a PENDING sale or trade """
+    def post(self, request, transaction_id):
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                # lock the transaction row with for update
+                cur.execute("SELECT Status "
+                            "FROM STORE_TRANSACTION "
+                            "WHERE Transaction_ID = %s FOR UPDATE", 
+                            [transaction_id])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("transaction not found")
+                status_ = row[0]
+                if status_ != constants.TRANSACTION_PENDING:
+                    raise ValueError(f"transaction is {status_}; only pending transactions can be voided")
+
+                functions.void_transaction(transaction_id)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"transaction_id": transaction_id, "status": constants.TRANSACTION_VOIDED})
+    
+
+class ReceiptView(APIView):
+    """ GET /api/transactions/<id>/receipt
+    
+    returns the receipt for a completed transaction """
+    def get(self, request, transaction_id):
+        try:
+            receipt = functions.view_receipt(f"R-{transaction_id:06d}")
+        except ValueError as e:
+            return _error_response(e)
+
+        if receipt is None:
+            return Response({"error": f"receipt {transaction_id} not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response(receipt)
+
+# Inventory views
+class InventoryView(APIView):
+    """ GET /api/inventory 
+    
+    returns a list of all products and their stock levels """
+    def get(self, request):
+        return Response(functions.view_inventory())
+    
+class RestockView(APIView):
+    """ POST /api/products/<id>/restock {"product_id": {#}, "quantity": {#}, "employee_id": {#}}
+    
+    adds stock to a product """
+    def post(self, request, product_id):
+        data = request.data
+        try:
+            quantity = _id_required_response(data, "quantity")
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+
+            new_quantity = functions.restock_product(product_id, employee_id, quantity)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"product_id": product_id, "new_quantity": new_quantity})
+
+class InventoryHistoryView(APIView):
+    """ GET /api/inventory/history 
+    
+    returns the history of inventory changes """
+    def get(self, request, product_id):
+        return Response(functions.view_inventory_history(product_id))
+
 # Helpers for errors, trade value checks, sales
 
 def _error_response(e):
@@ -292,6 +418,8 @@ def _payment_items(data):
 
 def check_in_stock(items):
     """ Checks that all items in the sale are in stock, raise ValueError if not """
+
+    # can probably be done in functions.py as validation
     with connection.cursor() as cur:
         for item in items:
             cur.execute("SELECT Product_Name, Quantity "
@@ -309,6 +437,8 @@ def check_in_stock(items):
 
 def _lock_pending_sale(cur, transaction_id):
     """ Locks a pending sale row for update, raises ValueError if not found or not pending """
+
+    # can probably be done in functions.py as validation
     cur.execute(
         "SELECT st.Total_Amount, st.Customer_ID, st.Status "
         "FROM STORE_TRANSACTION st "

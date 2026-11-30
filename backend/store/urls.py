@@ -11,7 +11,14 @@ from .views import (
     TradeCompleteView, 
     TradeCreateView, 
     TradeRejectView, 
-    TradeValuationView
+    TradeValuationView,
+    CreateSaleView,
+    CompleteSaleView,
+    VoidTransactionView,
+    ReceiptView,
+    InventoryView,
+    RestockView,
+    InventoryHistoryView
 )
 
 urlpatterns = [
@@ -27,4 +34,11 @@ urlpatterns = [
     path('trades/<int:transaction_id>/approve', TradeApproveView.as_view()),
     path('trades/<int:transaction_id>/reject', TradeRejectView.as_view()),
     path('trades/<int:transaction_id>/complete', TradeCompleteView.as_view()),
+    path('sales', CreateSaleView.as_view()),
+    path('transactions/<int:transaction_id>/complete', CompleteSaleView.as_view()),
+    path('transactions/<int:transaction_id>/void', VoidTransactionView.as_view()),
+    path('transactions/<int:transaction_id>/receipt', ReceiptView.as_view()),
+    path('inventory', InventoryView.as_view()),
+    path('products/<int:product_id>/restock', RestockView.as_view()),
+    path('products/<int:product_id>/history', InventoryHistoryView.as_view()),
 ]
