@@ -289,3 +289,40 @@ def _payment_items(data):
             raise ValueError("each payment needs a payment_type and an amount_paid")
 
     return payments
+
+def check_in_stock(items):
+    """ Checks that all items in the sale are in stock, raise ValueError if not """
+    with connection.cursor() as cur:
+        for item in items:
+            cur.execute("SELECT Product_Name, Quantity "
+                        "FROM PRODUCT "
+                        "WHERE Product_ID = %s", 
+                        [item["product_id"]])
+
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"product {item['product_id']} not found")
+
+            name, store_stock = row
+            if store_stock < item["quantity"]:
+                raise ValueError(f"{name} is out of stock; only {store_stock} available")
+
+def _lock_pending_sale(cur, transaction_id):
+    """ Locks a pending sale row for update, raises ValueError if not found or not pending """
+    cur.execute(
+        "SELECT st.Total_Amount, st.Customer_ID, st.Status "
+        "FROM STORE_TRANSACTION st "
+        "JOIN SALE s ON st.Transaction_ID = s.Transaction_ID "
+        "WHERE st.Transaction_ID = %s FOR UPDATE",
+        [transaction_id],
+    )
+
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError("sale not found")
+    
+    total_amount, customer_id, transaction_status = row
+    if transaction_status != constants.TRANSACTION_PENDING:
+        raise ValueError(f"sale is {transaction_status}; only pending sales can be completed")
+
+    return total_amount, customer_id
