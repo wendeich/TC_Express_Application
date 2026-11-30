@@ -196,13 +196,7 @@ class TradeCompleteView(APIView):
     def post(self, request, transaction_id):
         try:
             employee_id = _id_required_response(request.data, "employee_id")    # TODO: login dependent
-            payments = request.data.get("payments") or []
-            if not isinstance(payments, list):
-                raise ValueError("payments must be a list")
-            for p in payments:
-                if not isinstance(p, dict) or p.get("payment_type") not in constants.PAYMENT_TYPES \
-                        or p.get("amount_paid") is None:
-                    raise ValueError(f"each payment needs a payment_type and an amount_paid")
+            payments =_payment_items(request.data)  # validates payments
             receipt_no = functions.complete_trade(transaction_id, employee_id, payments)
         except ValueError as e:
             return _error_response(e)
@@ -225,7 +219,7 @@ class CreateSaleView(APIView):
             
             items = _sale_items(data)
 
-            check_in_stock(items)
+            _check_in_stock(items)
 
             transaction_id = functions.create_in_store_sale(customer_id, employee_id, items)
         except ValueError as e:
@@ -258,7 +252,7 @@ class CompleteSaleView(APIView):
         except ValueError as e:
             return _error_response(e)
         
-        paid = sum(Decimal(p["amount_paid"]) for p in payments)
+        paid = sum(Decimal(str(p["amount_paid"])) for p in payments)
 
         return Response({"transaction_id": transaction_id, "receipt_no": receipt_no, "total": total, "paid": paid})
 
@@ -266,7 +260,7 @@ class CompleteSaleView(APIView):
 class VoidTransactionView(APIView):
     """ POST /api/transactions/<id>/void {"employee_id": {#}}
     
-        voids a PENDING sale or trade """
+        voids a PENDING sale or an uncompelted trade; trades are REJECTED and status VOIDED"""
     def post(self, request, transaction_id):
         try:
             with transaction.atomic(), connection.cursor() as cur:
@@ -282,7 +276,20 @@ class VoidTransactionView(APIView):
                 if status_ != constants.TRANSACTION_PENDING:
                     raise ValueError(f"transaction is {status_}; only pending transactions can be voided")
 
-                functions.void_transaction(transaction_id)
+                # validate trade or sale, reject or void as applicable
+                cur.execute("SELECT Approval_Status "
+                            "FROM TRADE "
+                            "WHERE Transaction_ID = %s",
+                            [transaction_id]
+                            )
+                
+                employee_id = _id_required_response(request.data, "employee_id")    # TODO: login dependent
+                trade = cur.fetchone()
+
+                if trade and trade[0] == constants.TRADE_PENDING:
+                    functions.reject_trade(transaction_id, employee_id) # pending trades are rejected and status set to voided
+                else:
+                    functions.void_transaction(transaction_id) # pending sales are voided and set back to pending            
         except ValueError as e:
             return _error_response(e)
 
@@ -410,13 +417,17 @@ def _payment_items(data):
     payments = data.get("payments") or []
     if not isinstance(payments, list):
         raise ValueError("payments must be a list")
+    # validation for payment and amount paid types and values
     for p in payments:
         if not isinstance(p, dict) or p.get("payment_type") not in constants.PAYMENT_TYPES or p.get("amount_paid") is None:
             raise ValueError("each payment needs a payment_type and an amount_paid")
+        amount = p.get("amount_paid")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
+            raise ValueError("amount_paid must be a number greater than 0")
 
     return payments
 
-def check_in_stock(items):
+def _check_in_stock(items):
     """ Checks that all items in the sale are in stock, raise ValueError if not """
 
     # can probably be done in functions.py as validation
