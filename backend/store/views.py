@@ -1,4 +1,5 @@
 from django.db import connection, transaction
+from decimal import Decimal
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -208,7 +209,7 @@ class TradeCompleteView(APIView):
 
         return Response({"transaction_id": transaction_id, "receipt_no": receipt_no})
 
-# Helpers for errors and value checks
+# Helpers for errors, trade value checks, sales
 
 def _error_response(e):
     """ Originates from functions.py, 404 if not found, 400 otherwise """
@@ -258,3 +259,33 @@ def _trade_cards(data):
         raise ValueError("at least one item_in is required for a trade")
 
     return cards
+
+def _sale_items(data):
+    """ Validates that there are valid items in the sale list"""
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        raise ValueError("items must be a list that is non empty")
+
+    result = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("each item must have product_id and quantity")
+
+        # add item to list, with product id and quantity defaults to 1 if not given
+        result.append({
+            "product_id": _id_required_response(item, "product_id"),
+            "quantity": _id_required_response(item, "quantity") if "quantity" in item else 1
+        })
+
+    return result
+
+def _payment_items(data):
+    """ Validates that there are valid payments in the payment list"""
+    payments = data.get("payments") or []
+    if not isinstance(payments, list):
+        raise ValueError("payments must be a list")
+    for p in payments:
+        if not isinstance(p, dict) or p.get("payment_type") not in constants.PAYMENT_TYPES or p.get("amount_paid") is None:
+            raise ValueError("each payment needs a payment_type and an amount_paid")
+
+    return payments
