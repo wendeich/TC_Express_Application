@@ -1,5 +1,6 @@
 # all the db functions from our function specs
 from django.db import connection, transaction
+from store.services import valuation
 import store.constants as constants
 
 
@@ -422,8 +423,44 @@ def view_receipt(receipt_no):
 
 # trade-ins
 
+def _get_rule(cur, rule_ids):
+    """ Helper to get one valuation rule for the trade. Else it gets the latest rule. """
+    rule_ids = rule_ids or []
+    if len(rule_ids) > 1:
+        raise ValueError("only one valuation rule can be applied to a trade")
+    
+    if rule_ids:
+        cur.execute(
+            "SELECT Rule_ID, Base_Margin, Demand_Multiplier, Supply_Multiplier "
+            "FROM VALUATION_RULES WHERE Rule_ID = %s",
+            [rule_ids[0]],
+        )
+
+    else:
+        cur.execute(
+            "SELECT Rule_ID, Base_Margin, Demand_Multiplier, Supply_Multiplier "
+            "FROM VALUATION_RULES ORDER BY Rule_ID DESC LIMIT 1"
+        )
+    row = cur.fetchone()
+    
+    if row is None:
+        raise ValueError("valuation rule not found")
+
+    return row[0], {"margin": row[1], "demand": row[2], "supply": row[3]}
+
+
+def _trade_status(cur, transaction_id):
+    cur.execute("SELECT Approval_Status FROM TRADE WHERE Transaction_ID = %s FOR UPDATE", [transaction_id])
+    row = cur.fetchone()
+
+    if row is None:
+        raise ValueError("trade not found")
+
+    return row[0]
+
+
 def create_trade(customer_id, employee_id, offer_amount, cards):
-    # cards = [{product_id, quantity, unit_price, direction}, ...]
+    # cards = [{product_id, quantity, direction, unit_price?}, ...]
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute(
             "INSERT INTO STORE_TRANSACTION (Customer_ID, Employee_ID, Status) VALUES (%s, %s, %s)",
@@ -435,84 +472,108 @@ def create_trade(customer_id, employee_id, offer_amount, cards):
             [transaction_id, offer_amount, constants.TRADE_PENDING],
         )
         for i, card in enumerate(cards, start=1):
+            cur.execute("SELECT Price FROM PRODUCT WHERE Product_ID = %s", [card["product_id"]])
+            row = cur.fetchone()
+            if row is None:
+                raise ValueError(f"product {card['product_id']} not found")
+            unit_price = card.get("unit_price")
+            if unit_price is None:
+                unit_price = row[0] if card["direction"] == constants.ITEM_DIRECTION_OUT else 0
             cur.execute(
                 "INSERT INTO TRANSACTION_ITEM "
                 "(Line_No, Transaction_ID, Product_ID, Transaction_Quantity, Item_Direction, Unit_Price) "
                 "VALUES (%s, %s, %s, %s, %s, %s)",
                 [i, transaction_id, card["product_id"], card["quantity"],
-                 card["direction"], card["unit_price"]],
+                 card["direction"], unit_price],
             )
         return transaction_id
 
 
-def calculate_trade_valuation(transaction_id, rule_ids, notes):
+def apply_trade_valuation(transaction_id, rule_ids=None, notes=None):
+    # calculation logic in valuation.py
     with transaction.atomic(), connection.cursor() as cur:
-        # sum market value of cards coming IN
+        if _trade_status(cur, transaction_id) != constants.TRADE_PENDING:
+            raise ValueError("only PENDING trades can be valued")
+        rule_id, rule = _get_rule(cur, rule_ids)
+
         cur.execute(
-            "SELECT ti.Product_ID, ti.Transaction_Quantity, sc.Variant_ID "
+            "SELECT ti.Item_ID, p.Product_Name, ti.Transaction_Quantity, sc.Product_ID, "
+            "  (SELECT mp.Market_Value FROM CARD_MARKET_PRICE mp WHERE mp.Variant_ID = sc.Variant_ID "
+            "   ORDER BY mp.Last_Updated DESC, mp.Price_ID DESC LIMIT 1) "
             "FROM TRANSACTION_ITEM ti "
-            "JOIN SINGLE_CARD sc ON sc.Product_ID = ti.Product_ID "
-            "WHERE ti.Transaction_ID = %s AND ti.Item_Direction = %s",
+            "JOIN PRODUCT p ON p.Product_ID = ti.Product_ID "
+            "LEFT JOIN SINGLE_CARD sc ON sc.Product_ID = ti.Product_ID "
+            "WHERE ti.Transaction_ID = %s AND ti.Item_Direction = %s ORDER BY ti.Line_No",
             [transaction_id, constants.ITEM_DIRECTION_IN],
         )
-        market_total = 0
-        for product_id, qty, variant_id in cur.fetchall():
-            cur.execute(
-                "SELECT Market_Value FROM CARD_MARKET_PRICE WHERE Variant_ID = %s "
-                "ORDER BY Last_Updated DESC LIMIT 1",
-                [variant_id],
-            )
-            row = cur.fetchone()
-            market_total += (row[0] if row else 0) * qty
 
-        # fold in whatever rules they picked
-        supply_m = 1
-        demand_m = 1
-        margin = 0
-        for rule_id in rule_ids:
-            cur.execute(
-                "SELECT Supply_Multiplier, Demand_Multiplier, Base_Margin "
-                "FROM VALUATION_RULES WHERE Rule_ID = %s",
-                [rule_id],
-            )
-            row = cur.fetchone()
-            if row:
-                supply_m *= float(row[0])
-                demand_m *= float(row[1])
-                margin = max(margin, float(row[2]))
+        # trading for single cards only; ensure single card
+        items = []
+        for item_id, name, qty, single_card_id, market_value in cur.fetchall():
+            if single_card_id is None:
+                raise ValueError(f"'{name}' is not a single card; only single cards can be traded in")
+            items.append({"item_id": item_id, "product_name": name, "quantity": qty, "market_value": market_value})
 
-        offer = market_total * supply_m * demand_m * (1 - margin)
+        result = valuation.calculate_trade_valuation(items, rule, rule_id)
+        offer = result["offer"]
+        all_notes = result["notes"] + (f"\nEmployee notes: {notes}" if notes else "")
 
+        for item in items:
+            cur.execute("UPDATE TRANSACTION_ITEM SET Unit_Price = %s WHERE Item_ID = %s",
+                        [item["market_value"], item["item_id"]])
+
+        # stores valuation and links it to the given trade
+        cur.execute("SELECT Valuation_ID FROM TRADE_VALUATION WHERE Transaction_ID = %s", [transaction_id])
+
+        # if a valuation already exists for this trade, update it; otherwise insert a new one
+        row = cur.fetchone()
+        if row is None:
+            cur.execute("INSERT INTO TRADE_VALUATION (Transaction_ID, Valuation_Notes) VALUES (%s, %s)",
+                        [transaction_id, all_notes])
+            valuation_id = cur.lastrowid
+        else:
+            valuation_id = row[0]
+            cur.execute("UPDATE TRADE_VALUATION SET Valuation_Notes = %s WHERE Valuation_ID = %s",
+                        [all_notes, valuation_id])
+            cur.execute("DELETE FROM VAL_RULES_APPLICATION WHERE Valuation_ID = %s", [valuation_id])
+
+        cur.execute("INSERT INTO VAL_RULES_APPLICATION (Valuation_ID, Rule_ID) VALUES (%s, %s)",
+                    [valuation_id, rule_id])
+
+        cur.execute("UPDATE TRADE SET Offer_Amount = %s WHERE Transaction_ID = %s", [offer, transaction_id])
+
+        # update total transaction amount post trade valuation
         cur.execute(
-            "INSERT INTO TRADE_VALUATION (Transaction_ID, Valuation_Notes) VALUES (%s, %s)",
-            [transaction_id, notes],
+            "SELECT COALESCE(SUM(Transaction_Quantity * Unit_Price), 0) FROM TRANSACTION_ITEM "
+            "WHERE Transaction_ID = %s AND Item_Direction = %s",
+            [transaction_id, constants.ITEM_DIRECTION_OUT],
         )
-        valuation_id = cur.lastrowid
-        for rule_id in rule_ids:
-            cur.execute(
-                "INSERT INTO VAL_RULES_APPLICATION (Valuation_ID, Rule_ID) VALUES (%s, %s)",
-                [valuation_id, rule_id],
-            )
-        cur.execute(
-            "UPDATE TRADE SET Offer_Amount = %s WHERE Transaction_ID = %s",
-            [offer, transaction_id],
-        )
-        return offer
+        total = cur.fetchone()[0] - offer
+        cur.execute("UPDATE STORE_TRANSACTION SET Total_Amount = %s WHERE Transaction_ID = %s",
+                    [total, transaction_id])
+
+        return {"transaction_id": transaction_id, "valuation_id": valuation_id, "rule_id": rule_id,
+                "offer": offer, "total_amount": total, "notes": all_notes,
+                "individual_offers": result["individual_offers"]}
 
 
 def approve_trade(transaction_id, approver_id):
-    with connection.cursor() as cur:
+    with transaction.atomic(), connection.cursor() as cur:
+        if _trade_status(cur, transaction_id) != constants.TRADE_PENDING:
+            raise ValueError("only PENDING trades can be approved")
         cur.execute("SELECT Approval_Limit FROM EMPLOYEE WHERE User_ID = %s", [approver_id])
         row = cur.fetchone()
         if not row:
             raise ValueError("approver not found")
         limit = row[0]
+        cur.execute("SELECT 1 FROM MANAGER WHERE User_ID = %s", [approver_id])
+        is_manager = cur.fetchone() is not None
 
         cur.execute("SELECT Offer_Amount FROM TRADE WHERE Transaction_ID = %s", [transaction_id])
         offer = cur.fetchone()[0]
 
         # under their limit -> approve, otherwise leave pending for a manager
-        if offer <= limit:
+        if is_manager or offer <= limit:
             cur.execute(
                 "UPDATE TRADE SET Approver_ID = %s, Approval_Status = %s WHERE Transaction_ID = %s",
                 [approver_id, constants.TRADE_APPROVED, transaction_id],
@@ -522,7 +583,10 @@ def approve_trade(transaction_id, approver_id):
 
 
 def reject_trade(transaction_id, approver_id):
-    with connection.cursor() as cur:
+    # with check for pending status.
+    with transaction.atomic(), connection.cursor() as cur:
+        if _trade_status(cur, transaction_id) != constants.TRADE_PENDING:
+            raise ValueError("only PENDING trades can be rejected")
         cur.execute(
             "UPDATE TRADE SET Approver_ID = %s, Approval_Status = %s WHERE Transaction_ID = %s",
             [approver_id, constants.TRADE_REJECTED, transaction_id],
@@ -537,21 +601,37 @@ def view_pending_trades():
         return _rows(cur)
 
 
-def complete_trade(transaction_id, employee_id, payments, receipt_no):
+def complete_trade(transaction_id, employee_id, payments=None, receipt_no=None):
     # payments = [{payment_type, amount_paid}, ...]
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute(
-            "SELECT t.Approval_Status, st.Customer_ID FROM TRADE t "
+            "SELECT t.Approval_Status, st.Customer_ID, st.Total_Amount, st.Status FROM TRADE t "
             "JOIN STORE_TRANSACTION st ON st.Transaction_ID = t.Transaction_ID "
-            "WHERE t.Transaction_ID = %s",
+            "WHERE t.Transaction_ID = %s FOR UPDATE",
             [transaction_id],
         )
+
+        # check trade status
         row = cur.fetchone()
         if row is None or row[0] != constants.TRADE_APPROVED:
             raise ValueError("trade must be approved")
-        customer_id = row[1]
-        for p in payments:
+        if row[3] != constants.TRANSACTION_PENDING:
+            raise ValueError("trade is already completed or voided")
+        customer_id, total = row[1], row[2]
+
+        for p in payments or []:
             record_payment(transaction_id, p["payment_type"], p["amount_paid"], customer_id)
+        if total > 0:
+            # if value of trade is less than total value of items, check payments
+            cur.execute("SELECT COALESCE(SUM(Amount_Paid), 0) FROM PAYMENT WHERE Transaction_ID = %s",
+                        [transaction_id])
+            if cur.fetchone()[0] < total:
+                raise ValueError(f"payments do not cover the {total} the customer owes")
+        elif total < 0:
+            # if value of trade is more than value of items sold, give store credit
+            cur.execute("UPDATE CUSTOMER SET Store_Credit = Store_Credit + %s WHERE User_ID = %s",
+                        [-total, customer_id])
+
         cur.execute(
             "SELECT Item_ID, Product_ID, Transaction_Quantity, Item_Direction "
             "FROM TRANSACTION_ITEM WHERE Transaction_ID = %s",
@@ -560,9 +640,13 @@ def complete_trade(transaction_id, employee_id, payments, receipt_no):
         for item_id, product_id, qty, direction in cur.fetchall():
             change = qty if direction == constants.ITEM_DIRECTION_IN else -qty
             update_inventory(product_id, employee_id, change, item_id)
+
+        receipt_no = receipt_no or f"R-{transaction_id:06d}"
+
         cur.execute(
-            "UPDATE STORE_TRANSACTION SET Status = %s, Receipt_No = %s WHERE Transaction_ID = %s",
-            [constants.TRANSACTION_COMPLETED, receipt_no, transaction_id],
+            "UPDATE STORE_TRANSACTION SET Status = %s, Employee_ID = %s, Receipt_No = %s "
+            "WHERE Transaction_ID = %s",
+            [constants.TRANSACTION_COMPLETED, employee_id, receipt_no, transaction_id],
         )
         return receipt_no
 
