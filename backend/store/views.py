@@ -346,6 +346,65 @@ class ReceiptView(APIView):
 
         return Response(receipt)
 
+class TradeDetailsView(APIView):
+    """ GET /api/trades/<id> 
+    
+    returns the details of a trade (customer, items, valuation notes, rules) """
+    def get(self, request, transaction_id):
+        with connection.cursor() as cur:
+
+            # gets trade details
+            cur.execute(
+                "SELECT st.Transaction_ID, st.Transaction_Date, st.Status, st.Total_Amount, st.Receipt_No,  "
+                "st.Customer_ID, CONCAT(c.F_Name, ' ', c.L_Name) AS Customer_Name, "
+                "st.Employee_ID, CONCAT(e.F_Name, ' ', e.L_Name) AS Employee_Name, "
+                "t.Offer_Amount, t.Approval_Status, "
+                "t.Approver_ID, CONCAT(a.F_Name, ' ', a.L_Name) AS Approver_Name "
+                "FROM TRADE t "
+                "JOIN STORE_TRANSACTION st ON t.Transaction_ID = st.Transaction_ID "
+                "JOIN USER_ACCOUNT c ON st.Customer_ID = c.User_ID "
+                "LEFT JOIN USER_ACCOUNT e ON e.User_ID= st.Employee_ID "
+                "LEFT JOIN USER_ACCOUNT a ON a.User_ID = t.Approver_ID "
+                "WHERE t.Transaction_ID = %s",
+                [transaction_id]
+            )
+            trade = functions._one(cur)
+            if trade is None:
+                return _error_response(ValueError("trade not found"))
+
+            # gets the items in the trade
+            cur.execute(
+                "SELECT ti.Line_No, ti.Item_Direction, ti.Product_ID, p.Product_Name, p.Image_URL, "
+                "ti.Transaction_Quantity, ti.Unit_Price, p.Quantity AS Store_Stock "
+                "FROM TRANSACTION_ITEM ti "
+                "JOIN PRODUCT p ON ti.Product_ID = p.Product_ID "
+                "WHERE ti.Transaction_ID = %s ORDER BY ti.Line_No",
+                [transaction_id]
+            )
+            items = functions._rows(cur)
+
+            # gets the valuation notes for the trade
+            cur.execute(
+                "SELECT Valuation_ID, Valuation_Notes "
+                "FROM TRADE_VALUATION "
+                "WHERE Transaction_ID = %s",
+                [transaction_id]
+            )
+            valuation_details = functions._one(cur)
+
+            if valuation_details:
+                # gets the valuation rules applied to the trade
+                cur.execute(
+                    "SELECT r.Rule_ID, r.Base_Margin, r.Demand_Multiplier, r.Supply_Multiplier "
+                    "FROM VAL_RULES_APPLICATION a "
+                    "JOIN VALUATION_RULES r ON r.Rule_ID = a.Rule_ID "
+                    "WHERE a.Valuation_ID = %s",
+                    [valuation_details["Valuation_ID"]],
+                )
+                valuation_details["rules"] = functions._rows(cur)
+
+        return Response({"trade": trade, "items": items, "valuation_details": valuation_details})
+
 # Inventory views
 class InventoryView(APIView):
     """ GET /api/inventory 
