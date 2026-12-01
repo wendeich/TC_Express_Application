@@ -820,7 +820,76 @@ class ApprovalLimitUpdateView(APIView):
 
         return Response({"user_id": user_id, "old_approval_limit": row[0], "new_approval_limit": approval_limit})
         
+# Customer
+class OrderHistoryView(APIView):
+    """ GET /api/orders?customer_id={#}
+    
+    returns a list of all completed, voided, pending sales, trades, returns for a customer along with the details """
+    def get(self, request):
+        try:
+            customer_id = _query_id(request, "customer_id") #TODO login dependent
+            if not _is_customer(customer_id):
+                raise ValueError("customer not found")
+        except ValueError as e:
+            return _error_response(e)
+
+        orders = functions.view_order_history(customer_id)
+        
+        # get transaction types per transaction_id for customer 
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT st.Transaction_ID, "
+                "CASE WHEN s.Transaction_ID IS NOT NULL THEN 'sale' "
+                "WHEN t.Transaction_ID IS NOT NULL THEN 'trade' "
+                "WHEN r.Transaction_ID IS NOT NULL THEN 'return' END "
+                "FROM STORE_TRANSACTION st "
+                "LEFT JOIN SALE s ON s.Transaction_ID = st.Transaction_ID "
+                "LEFT JOIN TRADE t ON t.Transaction_ID = st.Transaction_ID "
+                "LEFT JOIN TRANSACTION_RETURN r ON r.Transaction_ID = st.Transaction_ID "
+                "WHERE st.Customer_ID = %s",
+                [customer_id],
+            )
+            types = dict(cur.fetchall())
+
+            # get items for each transaction_id for customer, ordered by transaction_id and line_no
+            cur.execute(
+                "SELECT ti.Transaction_ID, ti.Line_No, ti.Item_Direction, ti.Product_ID, "
+                "p.Product_Name, ti.Transaction_Quantity, ti.Unit_Price "
+                "FROM TRANSACTION_ITEM ti "
+                "JOIN PRODUCT p ON ti.Product_ID = p.Product_ID "
+                "JOIN STORE_TRANSACTION st ON ti.Transaction_ID = st.Transaction_ID "
+                "WHERE st.Customer_ID = %s ORDER BY ti.Transaction_ID, ti.Line_No",
+                [customer_id],
+            )
+
+            items = {}
+            # group transaction items by transaction_id
+            for item in functions._rows(cur):
+                items.setdefault(item.pop("Transaction_ID"), []).append(item)
+
+            history = []
+            for order in orders:
+                order["Type"] = types.get(order["Transaction_ID"])
+
+                # type is a sale and status is pending then this order has not been completed by an employee yet; continue
+                if (order["Type"] == "sale" and order["Status"] == constants.TRANSACTION_PENDING and order["Employee_ID"] is None):
+                    continue
+
+                # add items to the order
+                order["items"] = items.get(order["Transaction_ID"], [])
+                history.append(order)
+
+            history.sort(key=lambda o: (o["Transaction_Date"], o["Transaction_ID"]), reverse=True)  # sort by transaction date descending
+
+        return Response(history)
+
 # Various helper functions for use with endpoint views
+
+def _is_customer(user_id):
+    """ Checks if a user is a customer """
+    with connection.cursor() as cur:
+        cur.execute("SELECT 1 FROM CUSTOMER WHERE User_ID = %s", [user_id])
+        return cur.fetchone() is not None
 
 def _is_staff(user_id):
     """ Checks if a user is a clerk or manager """
