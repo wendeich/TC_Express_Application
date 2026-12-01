@@ -38,3 +38,8 @@ PRICE_SOURCE_TCGDEX = "TCGdex"
 # Precision
 CENTS = Decimal("0.01") # DECIMAL(10, 2)
 GRADE_PRECISION = Decimal("0.1") # DECIMAL(3,1)
+
+# Product types
+PRODUCT_TYPE_PACK = "pack"
+PRODUCT_TYPE_NON_CARD = "non_card"
+PRODUCT_TYPE_SINGLE = "single"
