@@ -4,6 +4,7 @@ from .views import (
     LoginView, 
     PendingTradesView, 
     ProductListView, 
+    ProductDetailsView,
     TCGDexSearchView, 
     ImportCardView, 
     AddCardProductView, 
@@ -47,4 +48,5 @@ urlpatterns = [
     path('register', RegisterView.as_view()),
     path('trades/<int:transaction_id>', TradeDetailsView.as_view()),
     path('rules', ValuationRulesView.as_view()),
+    path('products/<int:product_id>', ProductDetailsView.as_view())
 ]

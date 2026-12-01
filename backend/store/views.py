@@ -20,6 +20,8 @@ class HealthView(APIView):
 
         return Response({"status": "ok", "products": len(rows)})
 
+# Product Views
+
 class ProductListView(APIView):
     """ Returns a list of all products in the database """
     def get(self, request):
@@ -30,6 +32,40 @@ class ProductListView(APIView):
             cols = [c[0] for c in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
         return Response(rows)
+
+class ProductDetailsView(APIView):
+    """
+    GET /api/products/<id> 
+    
+    Returns the details of a single product by product_id """
+    def get(self, request, product_id):
+        product = functions.view_product_details(product_id)
+        if product is None:
+            return _error_response(ValueError("product not found"))
+        
+        # product details
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT CASE WHEN sc.Product_ID IS NOT NULL THEN 'single' "
+                "WHEN sp.Product_ID IS NOT NULL THEN 'pack' "
+                "WHEN nc.Product_ID IS NOT NULL THEN 'non_card' END AS Product_Type, "
+                "c.Collector_Number, c.Rarity, "
+                "v.Finish, v.Language, "
+                "sc.Grading_Company, sc.Grade, "
+                "sp.Pack_Type, "
+                "nc.Category "
+                "FROM PRODUCT p "
+                "LEFT JOIN SINGLE_CARD sc ON sc.Product_ID = p.Product_ID "
+                "LEFT JOIN CARD_VARIANT v ON v.Variant_ID = sc.Variant_ID "
+                "LEFT JOIN CARD c ON c.Card_ID = v.Card_ID "
+                "LEFT JOIN SEALED_CARD_PACK sp ON sp.Product_ID = p.Product_ID "
+                "LEFT JOIN NON_CARD_PRODUCT nc ON nc.Product_ID = p.Product_ID "
+                "WHERE p.Product_ID = %s",
+                [product_id]
+                )
+            product.update(functions._one(cur))
+
+        return Response(product)
 
 class LoginView(APIView):
     """ Checks email/password and returns the user_id, name, and role """
