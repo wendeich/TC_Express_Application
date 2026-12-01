@@ -25,7 +25,9 @@ from .views import (
     ValuationRulesView,
     LookupReturnsView,
     CreateReturnView,
-    ProductPriceUpdateView
+    ProductPriceUpdateView,
+    EmployeeListView,
+    ApprovalLimitUpdateView,
 )
 
 urlpatterns = [
@@ -55,4 +57,6 @@ urlpatterns = [
     path('returns', CreateReturnView.as_view()),
     path('returns/<str:receipt_no>', LookupReturnsView.as_view()),
     path('products/<int:product_id>/price', ProductPriceUpdateView.as_view()),
+    path('employees', EmployeeListView.as_view()),
+    path('employees/<int:user_id>/approval_limit', ApprovalLimitUpdateView.as_view())
 ]

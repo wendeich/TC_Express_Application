@@ -576,17 +576,10 @@ class ValuationRulesView(APIView):
             if demand_multiplier == 0 or supply_multiplier == 0:
                 raise ValueError("demand_multiplier and supply_multiplier must be greater than 0")
 
-            # restrict adding valuation rules to managers only
-            with connection.cursor() as cur:
-                cur.execute("SELECT 1 "
-                            "FROM MANAGER "
-                            "WHERE User_ID = %s",
-                            [manager_id]
-                            )
-                if cur.fetchone() is None:
-                    return Response({"error": "only managers can add valuation rules"}, status=status.HTTP_403_FORBIDDEN)
+            if not _is_manager(manager_id):
+                return Response({"error": "only managers can add valuation rules"}, status=status.HTTP_403_FORBIDDEN)
 
-                rule_id = functions.add_valuation_rule(manager_id, supply_multiplier, demand_multiplier, base_margin)
+            rule_id = functions.add_valuation_rule(manager_id, supply_multiplier, demand_multiplier, base_margin)
         except ValueError as e:
             return _error_response(e)
 
@@ -717,6 +710,116 @@ class CreateReturnView(APIView):
         return Response({"sale_id": sale_id, "receipt_no": return_receipt_no, "refund": refund},
                         status=status.HTTP_201_CREATED)
 
+# Employees
+class EmployeeListView(APIView):
+    def get(self, request):
+        """ GET /api/employees?manager_id={#} 
+        
+        returns a list of all employees """
+        try:
+            manager_id = _query_id(request, "manager_id")
+        except ValueError as e:
+            return _error_response(e)
+        
+        if not _is_manager(manager_id):
+            return Response({"error": "only managers can view employees"}, status=status.HTTP_403_FORBIDDEN)
+
+        # get list of employees
+        with connection.cursor() as cur:
+            cur.execute("SELECT User_ID FROM MANAGER")
+            managers = {row[0] for row in cur.fetchall()}
+
+        employees = []
+        for employee in functions.view_employees():
+            employee.pop("Pass_Hash", None)  #NOTE currently not using pass hashes in project, DO NOT return in API response if implemented
+            employee["Role"] = constants.MANAGER_ROLE if employee["User_ID"] in managers else constants.CLERK_ROLE # add a role field
+
+            employees.append(employee)
+        
+        employees.sort(key=lambda e: e["User_ID"])  # sort by user_id
+        
+        return Response(employees)
+
+    def post(self, request):
+        """
+        POST /api/employees {"manager_id": {#}, "f_name": "{first_name}", "l_name": "{last_name}",
+        "phone_num": "{phone_number}", "email": "{email}", "password": "{password}"},
+        "employee_num: {#}, "role": "{role}" | "manager", "approval_limit": {#} (OPTIONAL)}
+       
+        Creates a new employee; only a manager function
+        """
+        data = request.data
+        try:
+            manager_id = _id_required_response(data, "manager_id")    # TODO: login dependent
+            if not _is_manager(manager_id):
+                return Response({"error": "only managers can add employees"}, status=status.HTTP_403_FORBIDDEN)
+
+            fields = {key: _text_required_response(data, key, max_len) for key, max_len in
+                      (("f_name", 50), ("l_name", 50), ("phone_num", 12), ("email", 100),
+                      ("password", 255), ("employee_num", 20))}
+           
+            if "@" not in fields["email"]:
+               raise ValueError("email must be a valid email address")
+
+            role = data.get("role")
+            if role not in (constants.EMPLOYEE_ROLES):
+                raise ValueError("role must be 'clerk' or 'manager'")
+           
+            approval_limit = _price(data, "approval_limit") if "approval_limit" in data else Decimal("0")
+
+            # UNNIQUE sends 409 but we can return 400 with error message
+            with connection.cursor() as cur:
+               cur.execute("SELECT 1 FROM USER_ACCOUNT WHERE Email = %s", [fields["email"]])
+               if cur.fetchone():
+                   raise ValueError("email is already registered")
+                
+               cur.execute("SELECT 1 FROM EMPLOYEE WHERE Employee_Num = %s", [fields["employee_num"]])
+               if cur.fetchone():
+                   raise ValueError("employee_num is already registered")
+
+            user_id = functions.add_employee(
+                fields["f_name"],
+                fields["l_name"],
+                fields["phone_num"],
+                fields["email"],
+                fields["password"],
+                fields["employee_num"],
+                approval_limit,
+                role
+            )
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"user_id": user_id, "name": fields['f_name'], "employee_num": fields['employee_num'], 
+                         "role": role, "approval_limit": approval_limit}, status=status.HTTP_201_CREATED) 
+                        
+                        
+class ApprovalLimitUpdateView(APIView):
+    """ POST /api/employees/<id>/approval_limit {"manager_id": {#}, "approval_limit": {#}}
+    
+    updates the approval limit for a clerk; only managers can update """
+    def post(self, request, user_id):
+        data = request.data
+        try:
+            manager_id = _id_required_response(data, "manager_id")    # TODO: login dependent
+            if not _is_manager(manager_id):
+                return Response({"error": "only managers can update approval limits"}, status=status.HTTP_403_FORBIDDEN)
+
+            approval_limit = _price(data, "approval_limit")
+
+            # check that employee exists
+            with transaction.atomic(), connection.cursor() as cur:
+                cur.execute("SELECT Approval_Limit FROM EMPLOYEE WHERE User_ID = %s FOR UPDATE", [user_id])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("employee not found")
+
+                functions.edit_approval_limit(user_id, approval_limit)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"user_id": user_id, "old_approval_limit": row[0], "new_approval_limit": approval_limit})
+        
 # Various helper functions for use with endpoint views
 
 def _is_staff(user_id):
@@ -724,22 +827,37 @@ def _is_staff(user_id):
     with connection.cursor() as cur:
         cur.execute("SELECT 1 FROM EMPLOYEE WHERE User_ID = %s", [user_id])
         return cur.fetchone() is not None
+
+def _is_manager(user_id):
+    """ Checks if a user is a manager """
+    with connection.cursor() as cur:
+        cur.execute("SELECT 1 FROM MANAGER WHERE User_ID = %s", [user_id])
+        return cur.fetchone() is not None
+
+def _query_id(request, key):
+    """ Validates that a query string is a positive number"""
+    value = request.query_params.get(key, "")
+
+    if not value.isdigit() or int(value) < 1:
+        raise ValueError(f"{key} must be a positive number greater than 0")
+
+    return int(value) 
     
-def _price(data):
-    """ Validates price value """
-    value = data.get("price")
+def _price(data, key="price"):
+    """ Validates price value; with addition of checking value of approval limits"""
+    value = data.get(key)
 
     if value is None:
-        raise ValueError("price is required")
+        raise ValueError(f"{key} is required")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("price must be a number")
+        raise ValueError(f"{key} must be a number")
 
     price = Decimal(str(value))
     
     if not price.is_finite() or price < 0 or price >= Decimal("100000000"):
-        raise ValueError("price must be a number between 0 and less than 100,000,000")
+        raise ValueError(f"{key} must be a number between 0 and less than 100,000,000")
     if price != price.quantize(constants.CENTS):
-        raise ValueError("price can have at most 2 decimal places")
+        raise ValueError(f"{key} can have at most 2 decimal places")
 
     return price
 
