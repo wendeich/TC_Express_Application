@@ -33,6 +33,55 @@ class ProductListView(APIView):
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
         return Response(rows)
 
+    def post(self, request):
+        """ POST /api/products {"employee_id": "{#}", "product_name": "{text}", "price": {#}, 
+        "quantity": {#}, "image_url": "{url} (OPTIONAL), "product_type": "pack" | "non_card", 
+        "pack_type": {text} | "category": {text}}
+
+        adds a non card product to the database, validates values"""
+        data = request.data
+        try:
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+            if not _is_staff(employee_id):
+                return Response({"error": "only staff can add products"}, status=status.HTTP_403_FORBIDDEN)
+            
+            product_type = data.get("product_type")
+            if product_type not in (constants.PRODUCT_TYPE_PACK, constants.PRODUCT_TYPE_NON_CARD):
+                raise ValueError("product_type must be 'pack' or 'non_card'; for single cards: POST /api/products/cards")
+
+            type_key = "pack_type" if product_type == constants.PRODUCT_TYPE_PACK else "category"
+            type_info = {type_key: _text_required_response(data, type_key, 50)}
+
+            name = _text_required_response(data, "product_name", 200)
+            price = _price(data)
+            quantity = data.get("quantity", 0)
+            
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+                raise ValueError("quantity must be a whole number 0 or greater")
+            
+            image_url = data.get("image_url")
+            if image_url is not None and (not isinstance(image_url, str) or len(image_url) > 500):
+                raise ValueError("image_url must be a string of 500 characters at most")
+
+            with transaction.atomic():
+                # start with 0 stock then restock if quantity > 0
+                product_id = functions.add_product(name, price, 0, image_url, product_type, type_info)
+                if quantity > 0:
+                    functions.restock_product(product_id, employee_id, quantity)
+            
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({
+            "product_id": product_id, 
+            "product_name": name, 
+            "price": price,
+            "quantity": quantity,
+            "product_type": product_type,
+            **type_info}, #python dictionary unpacking; copying key value from type_info into response
+            status=status.HTTP_201_CREATED
+        )
+
 class ProductDetailsView(APIView):
     """
     GET /api/products/<id> 
@@ -66,6 +115,54 @@ class ProductDetailsView(APIView):
             product.update(functions._one(cur))
 
         return Response(product)
+
+    def delete(self, request, product_id):
+        """ DELETE /api/products/<id> {"employee_id": {#}} 
+        
+        deletes a product from the store database """
+        try:
+            employee_id = _id_required_response(request.data, "employee_id")    # TODO: login dependent
+            if not _is_staff(employee_id):
+                return Response({"error": "only staff can delete products"}, status=status.HTTP_403_FORBIDDEN)
+            
+            # product must exist to be deletable
+            with transaction.atomic(), connection.cursor() as cur:
+                # as with other functions, lock the PRODUCT table for updates
+                cur.execute("SELECT 1 FROM PRODUCT WHERE Product_ID = %s FOR UPDATE", [product_id])
+                if cur.fetchone() is None:
+                    raise ValueError("product not found")
+
+            functions.delete_product(product_id)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"product_id": product_id, "deleted": True})
+
+class ProductPriceUpdateView(APIView):
+    """ POST /api/products/<id>/price {"employee_id": {#}, "price": {#}} 
+    
+    change shelf price """
+    def post(self, request, product_id):
+        data = request.data
+        try:
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+            if not _is_staff(employee_id):
+                return Response({"error": "only staff can change shelf prices"}, status=status.HTTP_403_FORBIDDEN)
+            
+            price = _price(data)
+
+            with transaction.atomic(), connection.cursor() as cur:
+                # lock the product row for update
+                cur.execute("SELECT Price FROM PRODUCT WHERE Product_ID = %s FOR UPDATE", [product_id])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("product not found")
+                
+                functions.edit_product_price(product_id, price)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"product_id": product_id, "old_price": row[0], "price": price})
 
 class LoginView(APIView):
     """ Checks email/password and returns the user_id, name, and role """
@@ -621,6 +718,30 @@ class CreateReturnView(APIView):
                         status=status.HTTP_201_CREATED)
 
 # Various helper functions for use with endpoint views
+
+def _is_staff(user_id):
+    """ Checks if a user is a clerk or manager """
+    with connection.cursor() as cur:
+        cur.execute("SELECT 1 FROM EMPLOYEE WHERE User_ID = %s", [user_id])
+        return cur.fetchone() is not None
+    
+def _price(data):
+    """ Validates price value """
+    value = data.get("price")
+
+    if value is None:
+        raise ValueError("price is required")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("price must be a number")
+
+    price = Decimal(str(value))
+    
+    if not price.is_finite() or price < 0 or price >= Decimal("100000000"):
+        raise ValueError("price must be a number between 0 and less than 100,000,000")
+    if price != price.quantize(constants.CENTS):
+        raise ValueError("price can have at most 2 decimal places")
+
+    return price
 
 def _rule_number(data, key, default=None):
     """ Validates rule number valuefor optional rule_id """
