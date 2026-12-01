@@ -6,6 +6,7 @@ from rest_framework import status
 from store import tcgdex
 from store.services import cards, products, functions
 import store.constants as constants
+import store.services.valuation as valuation
 
 class HealthView(APIView):
     """ Tests database connection and returns a simple response. """
@@ -405,6 +406,67 @@ class TradeDetailsView(APIView):
 
         return Response({"trade": trade, "items": items, "valuation_details": valuation_details})
 
+# Valuation rules view
+class ValuationRulesView(APIView):
+
+    def get(self, request):
+        """ GET /api/rules 
+        
+        returns a list of all valuation rules """
+        # gets val rules in descending order of rule_id so we get newest first
+        rules = sorted(functions.view_valuation_rules(), key=lambda r: r["Rule_ID"], reverse=True)
+
+        for i, rule in enumerate(rules):
+            margin = Decimal(str(rule["Base_Margin"]))
+            demand = Decimal(str(rule["Demand_Multiplier"]))
+            supply = Decimal(str(rule["Supply_Multiplier"]))
+            
+            rule["Rule_Factor"] = valuation.rule_factor(margin, demand, supply)
+            rule["Is_Default"] = (i == 0)  # first rule is the default
+
+        return Response(rules)
+
+    def post(self, request):
+        """ POST /api/rules {"manager_id": {#}, "base_margin": {#}, "demand_multiplier": {#}, "supply_multiplier": {#}}
+        
+        adds a new valuation rule """
+        data = request.data
+        try:
+            manager_id = _id_required_response(data, "manager_id")    # TODO: login dependent
+            base_margin = _rule_number(data, "base_margin")
+            demand_multiplier = _rule_number(data, "demand_multiplier", default=1)
+            supply_multiplier = _rule_number(data, "supply_multiplier", default=1)
+
+            # additional specific validation for the rule values
+            if base_margin >= 1:
+                raise ValueError("base_margin must be between 0 and less than 1")
+            if demand_multiplier == 0 or supply_multiplier == 0:
+                raise ValueError("demand_multiplier and supply_multiplier must be greater than 0")
+
+            # restrict adding valuation rules to managers only
+            with connection.cursor() as cur:
+                cur.execute("SELECT 1 "
+                            "FROM MANAGER "
+                            "WHERE User_ID = %s",
+                            [manager_id]
+                            )
+                if cur.fetchone() is None:
+                    return Response({"error": "only managers can add valuation rules"}, status=status.HTTP_403_FORBIDDEN)
+
+                rule_id = functions.add_valuation_rule(manager_id, supply_multiplier, demand_multiplier, base_margin)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({
+            "Rule_ID": rule_id,
+            "User_ID": manager_id,
+            "Base_Margin": base_margin,
+            "Demand_Multiplier": demand_multiplier,
+            "Supply_Multiplier": supply_multiplier,
+            "Rule_Factor": valuation.rule_factor(base_margin, demand_multiplier, supply_multiplier),
+            "Is_Default": True},
+            status=status.HTTP_201_CREATED)
+
 # Inventory views
 class InventoryView(APIView):
     """ GET /api/inventory 
@@ -436,7 +498,25 @@ class InventoryHistoryView(APIView):
     def get(self, request, product_id):
         return Response(functions.view_inventory_history(product_id))
 
-# Helpers for errors, trade value checks, sales, registration
+# Helpers for errors, trade value checks, sales, registration, val rules
+
+def _rule_number(data, key, default=None):
+    """ Validates rule number valuefor optional rule_id """
+    value = data.get(key, default)
+
+    if value is None:
+        raise ValueError(f"{key} is required")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{key} must be a number")
+
+    number = Decimal(str(value))
+    
+    if not number.is_finite() or number < 0 or number >= 10:
+        raise ValueError(f"{key} must be a number between 0 and 9.999")
+    if number != number.quantize(Decimal("0.001")):
+        raise ValueError(f"{key} can have at most 3 decimal places")
+
+    return number 
 
 def _text_required_response(data, key, max_len):
     """ Validates for required text fields for registration"""
