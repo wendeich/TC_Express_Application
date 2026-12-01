@@ -29,7 +29,9 @@ from .views import (
     EmployeeListView,
     ApprovalLimitUpdateView,
     OrderHistoryView,
-    AccountView
+    AccountView,
+    CartView,
+    CartItemView
 )
 
 urlpatterns = [
@@ -62,5 +64,7 @@ urlpatterns = [
     path('employees', EmployeeListView.as_view()),
     path('employees/<int:user_id>/approval_limit', ApprovalLimitUpdateView.as_view()),
     path('orders', OrderHistoryView.as_view()),
-    path('account', AccountView.as_view())
+    path('account', AccountView.as_view()),
+    path('cart', CartView.as_view()),
+    path('cart/<int:line_no>', CartItemView.as_view())
 ]

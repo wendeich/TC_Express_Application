@@ -931,6 +931,95 @@ class AccountView(APIView):
 
         return Response({"user_id": user_id, "old_phone_num": row[0], "new_phone_num": phone_num})
 
+# Cart
+class CartView(APIView):
+    def get(self, request):
+        """ GET /api/cart?customer_id={#}
+        
+        returns the cart for a customer """
+        try:
+            customer_id = _query_id(request, "customer_id") #TODO login dependent
+            if not _is_customer(customer_id):
+                raise ValueError("customer not found")
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response(functions.view_cart(customer_id))
+
+    def post(self, request):
+        """ POST /api/cart {"customer_id": {#}, "product_id": {#}, "quantity": {#}}
+        
+        adds onto the cart for a customer """
+        data = request.data
+        try:
+            customer_id = _id_required_response(data, "customer_id") #TODO login dependent
+            if not _is_customer(customer_id):
+                raise ValueError("customer not found")
+
+            product_id = _id_required_response(data, "product_id")
+            quantity = _id_required_response(data, "quantity") if "quantity" in data else 1 # default to 1 if not provided
+
+            with transaction.atomic(), connection.cursor() as cur:
+                # check that it is a real product
+                cur.execute("SELECT Product_Name, Quantity FROM PRODUCT WHERE Product_ID = %s", [product_id])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("product not found")
+                
+                name, stock = row
+
+                # get what is currently in the cart
+                cart_id = functions._pending_sale(cur, customer_id)
+                in_cart = 0
+                if cart_id is not None:
+                    # adds to cart quantity if product already in the cart
+                    cur.execute(
+                        "SELECT COALESCE(SUM(Transaction_Quantity), 0) "
+                        "FROM TRANSACTION_ITEM "
+                        "WHERE Transaction_ID = %s AND Product_ID = %s",
+                        [cart_id, product_id]
+                    )
+                    in_cart = int(cur.fetchone()[0])
+
+                # validate stock does not go negative
+                if in_cart + quantity > stock:
+                    raise ValueError(f"cannot add {quantity} of {name} to cart; only {stock - in_cart} available in stock")
+
+                functions.add_item_to_cart(customer_id, product_id, quantity)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response(functions.view_cart(customer_id), status=status.HTTP_201_CREATED)
+
+class CartItemView(APIView):
+    def delete(self, request, line_no):
+        """ DELETE /api/cart/<line_no> {"customer_id": {#}}
+        
+        removes an item from the cart for a customer """
+        try:
+            customer_id = _id_required_response(request.data, "customer_id") #TODO login dependent
+            if not _is_customer(customer_id):
+                raise ValueError("customer not found")
+
+            # only edit an open cart
+            with transaction.atomic(), connection.cursor() as cur:
+                cart_id = functions._pending_sale(cur, customer_id)
+                if cart_id is None:
+                    raise ValueError("cart is empty")
+                
+                # lock the cart item row with for update
+                cur.execute("SELECT 1 FROM TRANSACTION_ITEM WHERE Transaction_ID = %s AND Line_No = %s FOR UPDATE",
+                            [cart_id, line_no])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("line not found in cart")
+                
+                functions.remove_item_from_cart(cart_id, line_no)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response(functions.view_cart(customer_id))
+
 # Various helper functions for use with endpoint views
 
 def _get_role(user_id):
