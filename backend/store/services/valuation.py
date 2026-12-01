@@ -41,7 +41,7 @@ def calculate_trade_valuation(items, rule, rule_id=None):
     if demand <= 0 or supply <= 0:
         raise ValueError(f"Demand and Supply must be positive numbers, got demand={demand}, supply={supply}")
     
-    rule_factor = (1 - margin) * demand * supply
+    factor = rule_factor(margin, demand, supply)
     
     individual_offers = []
     total_cards = 0
@@ -63,7 +63,7 @@ def calculate_trade_valuation(items, rule, rule_id=None):
             raise ValueError(f"Product '{product_name}' has invalid quantity: {quantity}; must be a positive integer of at least 1")
 
         # trade offer calculation formula from README, rounded up
-        offer = (market_value * rule_factor * quantity).quantize(CENTS, ROUND_HALF_UP)
+        offer = (market_value * factor * quantity).quantize(CENTS, ROUND_HALF_UP)
 
         individual_offers.append({
             "product_name": product_name,
@@ -81,7 +81,7 @@ def calculate_trade_valuation(items, rule, rule_id=None):
     final_offer = (subtotal * bundle).quantize(CENTS, ROUND_HALF_UP)
 
     rule_label = f"Rule {rule_id}" if rule_id is not None else "Rule"
-    rule_factor_formatted = format(rule_factor.normalize(), 'f') #.normalize() to remove trailing zeros
+    rule_factor_formatted = format(factor.normalize(), 'f') #.normalize() to remove trailing zeros
     notes = [
         f"{rule_label}: Margin={margin}, Demand={demand}, Supply={supply}",
         f"Rule Factor: (1-{margin}) * {demand} * {supply} = {rule_factor_formatted}",
@@ -100,9 +100,13 @@ def calculate_trade_valuation(items, rule, rule_id=None):
 
     return {
         "offer": final_offer,
-        "rule_factor": rule_factor,
+        "rule_factor": factor,
         "bundle_factor": bundle,
         "total_cards": total_cards,
         "individual_offers": individual_offers,
         "notes": valuation_notes
     }
+
+def rule_factor(margin, demand, supply):
+    """ formula: (1 - base_margin) * demand_multiplier * supply_multiplier """
+    return (1 - margin) * demand * supply
