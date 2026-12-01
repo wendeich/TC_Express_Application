@@ -18,7 +18,8 @@ from .views import (
     ReceiptView,
     InventoryView,
     RestockView,
-    InventoryHistoryView
+    InventoryHistoryView,
+    RegisterView
 )
 
 urlpatterns = [
@@ -41,4 +42,5 @@ urlpatterns = [
     path('inventory', InventoryView.as_view()),
     path('products/<int:product_id>/restock', RestockView.as_view()),
     path('products/<int:product_id>/history', InventoryHistoryView.as_view()),
+    path('register', RegisterView.as_view())
 ]

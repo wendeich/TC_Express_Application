@@ -116,6 +116,41 @@ class AddCardProductView(APIView):
 
         return Response(result, status=status.HTTP_201_CREATED)
 
+# Registration
+class RegisterView(APIView):
+    """ POST /api/register {"f_name": "{first_name}", "l_name": "{last_name}", 
+        "phone_num": "{phone_number}" "email": "{email}", "password": "{password}"}
+        
+        creates a new customer user account """
+    def post(self, request):
+        data = request.data
+        
+        try:
+            fields = {key: _text_required_response(data, key, max_len) for key, max_len in
+                      (("f_name", 50), ("l_name", 50), ("phone_num", 12), ("email", 100), ("password", 255))}
+        
+            if "@" not in fields["email"]:
+                raise ValueError("email must be a valid email address")
+            
+            # UNIQUE constraint on USER_ACCOUNT sends 409, but we can return 400 with error message
+            with connection.cursor() as cur:
+                cur.execute("SELECT 1 FROM USER_ACCOUNT WHERE Email = %s", [fields["email"]])
+                if cur.fetchone():
+                    raise ValueError("email is already registered")
+
+            user_id = functions.register_customer(
+                fields["f_name"],
+                fields["l_name"],
+                fields["phone_num"],
+                fields["email"],
+                fields["password"]
+            )
+
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"user_id": user_id, "name": fields['f_name'], "role": constants.CUSTOMER_ROLE}, status=status.HTTP_201_CREATED)
+
 # Trades
 
 class TradeCreateView(APIView):
@@ -342,7 +377,19 @@ class InventoryHistoryView(APIView):
     def get(self, request, product_id):
         return Response(functions.view_inventory_history(product_id))
 
-# Helpers for errors, trade value checks, sales
+# Helpers for errors, trade value checks, sales, registration
+
+def _text_required_response(data, key, max_len):
+    """ Validates for required text fields for registration"""
+    value = data.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{key} is required")
+    if key != "password":
+       value = value.strip() 
+    if len(value) > max_len:
+        raise ValueError(f"{key} must be at most {max_len} characters long")
+
+    return value
 
 def _error_response(e):
     """ Originates from functions.py, 404 if not found, 400 otherwise """
