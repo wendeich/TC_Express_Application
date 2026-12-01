@@ -1,3 +1,4 @@
+from django.contrib.contenttypes import fields
 from django.db import connection, transaction
 from decimal import Decimal
 from rest_framework.views import APIView
@@ -184,14 +185,8 @@ class LoginView(APIView):
                 return Response({"error": "Invalid email or password"},
                                 status=status.HTTP_401_UNAUTHORIZED)
             user_id, name = row
-
-            cur.execute("SELECT 1 FROM MANAGER WHERE User_ID = %s", [user_id])
-            if cur.fetchone():
-                role = constants.MANAGER_ROLE
-            else:
-                cur.execute("SELECT 1 FROM CLERK WHERE User_ID = %s", [user_id])
-                role = constants.CLERK_ROLE if cur.fetchone() else constants.CUSTOMER_ROLE
-
+            role = _get_role(user_id)
+        
         return Response({"user_id": user_id, "name": name, "role": role})
 
 class TCGDexSearchView(APIView):
@@ -883,7 +878,70 @@ class OrderHistoryView(APIView):
 
         return Response(history)
 
+class AccountView(APIView):
+    """ GET /api/account?user_id={#}
+    
+    returns the account details for a user """
+    def get(self, request):
+        try:
+            user_id = _query_id(request, "user_id") #TODO login dependent
+        except ValueError as e:
+            return _error_response(e)
+
+        profile = functions.view_profile(user_id)
+        if profile is None:
+            return _error_response(ValueError("user not found"))
+
+        profile.pop("Pass_Hash", None)  #NOTE currently not using pass hashes in project, DO NOT return in API response if implemented
+        profile["Role"] = _get_role(user_id)  # add a role field
+
+        if profile["Role"] != constants.CUSTOMER_ROLE:
+            profile.pop("Store_Credit", None)  # only customers have store credit
+            with connection.cursor() as cur:
+                # get employee details
+                cur.execute(
+                    "SELECT Employee_Num, Approval_Limit "
+                    "FROM EMPLOYEE "
+                    "WHERE User_ID = %s", 
+                    [user_id]
+                )
+                profile.update(functions._one(cur))
+
+        return Response(profile)
+                    
+    def post(self, request):
+        """ POST /api/account {"user_id": {#}, "phone_num": "{phone_number}"}
+        
+        updates the account details for a user, currently, only phone number can be updated """
+        data = request.data
+        try:
+            user_id = _id_required_response(data, "user_id") #TODO login dependent
+            phone_num = _text_required_response(data, "phone_num", 12)
+
+            # have to check that the user exists
+            with transaction.atomic(), connection.cursor() as cur:
+                cur.execute("SELECT Phone_Num FROM USER_ACCOUNT WHERE User_ID = %s FOR UPDATE", [user_id])
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError("user not found")
+
+                functions.edit_profile(user_id, phone_num)
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"user_id": user_id, "old_phone_num": row[0], "new_phone_num": phone_num})
+
 # Various helper functions for use with endpoint views
+
+def _get_role(user_id):
+    """ Returns the role of a user: 'customer', 'clerk', or 'manager'"""
+    if _is_manager(user_id):
+        return constants.MANAGER_ROLE
+
+    if _is_staff(user_id):
+        return constants.CLERK_ROLE
+
+    return constants.CUSTOMER_ROLE
 
 def _is_customer(user_id):
     """ Checks if a user is a customer """
