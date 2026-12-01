@@ -534,7 +534,93 @@ class InventoryHistoryView(APIView):
     def get(self, request, product_id):
         return Response(functions.view_inventory_history(product_id))
 
-# Helpers for errors, trade value checks, sales, registration, val rules
+# Returns
+
+class LookupReturnsView(APIView):
+    """ GET /api/returns/<receipt_no> 
+    
+    returns the details of a sale by receipt number"""
+    def get(self, request, receipt_no):
+        sale = functions.look_up_sale_by_receipt(receipt_no)
+
+        if sale is None or not _is_sale(sale["transaction"]["Transaction_ID"]):
+            return _error_response(ValueError(f"sale not found: receipt number {receipt_no}"))
+        if sale["transaction"]["Status"] != constants.TRANSACTION_COMPLETED:
+            return _error_response(ValueError(f"sale is not completed: receipt number {receipt_no}"))
+
+        # get product names; additional logic
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT Product_ID, Product_Name "
+                "FROM PRODUCT WHERE "
+                "Product_ID IN (SELECT Product_ID FROM TRANSACTION_ITEM WHERE Transaction_ID = %s)",
+                [sale["transaction"]["Transaction_ID"]]
+                )
+            names = dict(cur.fetchall())
+
+        for item in sale["items"]:
+            item["Product_Name"] = names.get(item["Product_ID"])
+
+        return Response(sale)
+
+class CreateReturnView(APIView):
+    """ POST /api/returns {"receipt_no": {#}, "employee_id": {#}, "reason": {text} (OPTIONAL),
+    "items": [{"product_id": {#}, "quantity": {#}} ...]}
+    
+    creates a return for a completed sale """
+    def post(self, request):
+        data = request.data
+        try:
+            receipt_no = data.get("receipt_no")
+            if not isinstance(receipt_no, str) or not receipt_no.strip():
+                raise ValueError("receipt_no is required")
+            
+            employee_id = _id_required_response(data, "employee_id")    # TODO: login dependent
+
+            reason = data.get("reason")
+            if reason is not None and (not isinstance(reason, str) or len(reason) > 255):
+                raise ValueError("reason must be a string of at most 255 characters")
+
+            items = _sale_items(data)
+            if len({item["product_id"] for item in items}) != len(items):
+                raise ValueError("duplicate product_id in items")
+
+            with transaction.atomic(), connection.cursor() as cur:
+                # lock the sale row and check that it is completed
+                sale_id, sold = _lock_completed_sale(cur, receipt_no.strip())
+
+                returned_items, refund = [], Decimal("0")
+                # additional value validation
+                for item in items:
+                    line = sold.get(item["product_id"])
+                    if line is None:
+                        raise ValueError(f"product not found in sale: product_id {item['product_id']}")
+                    if item["quantity"] > line["quantity"]:
+                        raise ValueError(f"return quantity exceeds sold quantity for product_id {item['product_id']}")
+
+                    returned_items.append({
+                        "product_id": item["product_id"],
+                        "quantity": item["quantity"],
+                        "unit_price": line["unit_price"]
+                    })
+
+                    # refund is calculated per item price
+                    refund += line["unit_price"] * item["quantity"]
+
+                return_receipt_no = functions.process_return(sale_id, employee_id, reason, returned_items)
+
+                # sets return amount as negative of original
+                cur.execute(
+                    "UPDATE STORE_TRANSACTION SET Total_Amount = %s WHERE Receipt_No = %s",
+                    [-refund, return_receipt_no]
+                ) 
+        except ValueError as e:
+            return _error_response(e)
+
+        return Response({"sale_id": sale_id, "receipt_no": return_receipt_no, "refund": refund},
+                        status=status.HTTP_201_CREATED)
+
+# Various helper functions for use with endpoint views
 
 def _rule_number(data, key, default=None):
     """ Validates rule number valuefor optional rule_id """
@@ -689,3 +775,50 @@ def _lock_pending_sale(cur, transaction_id):
         raise ValueError(f"sale is {transaction_status}; only pending sales can be completed")
 
     return total_amount, customer_id
+
+def _lock_completed_sale(cur, receipt_no):
+    """ Locks a completed sale row for update, raises ValueError if not found or not completed """
+
+    cur.execute(
+        "SELECT st.Transaction_ID, st.Status "
+        "FROM STORE_TRANSACTION st "
+        "JOIN SALE s ON s.Transaction_ID = st.Transaction_ID "
+        "WHERE st.Receipt_No = %s FOR UPDATE",
+        [receipt_no],
+    )
+
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError(f"sale with receipt {receipt_no} not found")
+    sale_id, sale_status = row
+    if sale_status != constants.TRANSACTION_COMPLETED:
+        raise ValueError(f"sale is {sale_status}; only completed sales can be refunded")
+    
+    # similar to _lock_pending_sale, we need to check if the sale has already been refunded then raise an error
+    cur.execute(
+        "SELECT 1 FROM TRANSACTION_RETURN WHERE Sale_ID = %s", [sale_id]
+    )
+    if cur.fetchone():
+        raise ValueError(f"sale with receipt {receipt_no} has already been refunded")
+
+    # get sold products in OUT lines
+    cur.execute(
+        "SELECT Product_ID, SUM(Transaction_Quantity), MIN(Unit_Price) "
+        "FROM TRANSACTION_ITEM "
+        "WHERE Transaction_ID = %s AND Item_Direction = %s GROUP BY Product_ID",
+        [sale_id, constants.ITEM_DIRECTION_OUT],
+    )
+
+    sold = {pid: {"quantity": int(qty), "unit_price": price} for pid, qty, price in cur.fetchall()}
+
+    return sale_id, sold
+
+def _is_sale(transaction_id):
+    """ Checks if a transaction is a sale or a trade, returns True if sale, False if trade """
+
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM SALE WHERE Transaction_ID = %s", [transaction_id]
+        )
+
+        return cur.fetchone() is not None

@@ -23,6 +23,8 @@ from .views import (
     RegisterView,
     TradeDetailsView,
     ValuationRulesView,
+    LookupReturnsView,
+    CreateReturnView,
 )
 
 urlpatterns = [
@@ -48,5 +50,7 @@ urlpatterns = [
     path('register', RegisterView.as_view()),
     path('trades/<int:transaction_id>', TradeDetailsView.as_view()),
     path('rules', ValuationRulesView.as_view()),
-    path('products/<int:product_id>', ProductDetailsView.as_view())
+    path('products/<int:product_id>', ProductDetailsView.as_view()),
+    path('returns', CreateReturnView.as_view()),
+    path('returns/<str:receipt_no>', LookupReturnsView.as_view()),
 ]
