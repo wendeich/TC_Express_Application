@@ -89,7 +89,7 @@ export default function CataloguePage() {
             <h2>Catalogue Management</h2>
 
             <form onSubmit={search}>
-                <p>tcgdex search</p>
+                <h3>TCGdex Search</h3>
                 <input value={name} onChange={e => setName(e.target.value)} placeholder="card name" />
                 <button type="submit">search</button>
             </form>
@@ -101,27 +101,27 @@ export default function CataloguePage() {
             ))}
 
             <form onSubmit={importCard}>
-                <p>import card</p>
+                <h3>Import Card</h3>
                 <input value={externalId} onChange={e => setExternalId(e.target.value)} placeholder="external id" />
                 <button type="submit">import</button>
             </form>
 
             <form onSubmit={addCardProduct}>
-                <p>add card as product</p>
+                <h3>Add Card as Product</h3>
                 <input value={variantId} onChange={e => setVariantId(e.target.value)} placeholder="variant id" />
                 <input value={price} onChange={e => setPrice(e.target.value)} placeholder="price" />
                 <button type="submit">add</button>
             </form>
 
             <form onSubmit={updatePrice}>
-                <p>edit shelf price</p>
+                <h3>Update Shelf Price</h3>
                 <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
                 <input value={newPrice} onChange={e => setNewPrice(e.target.value)} placeholder="new price" />
                 <button type="submit">update</button>
             </form>
 
             <form onSubmit={addPack}>
-                <p>add pack product</p>
+                <h3>Add Pack Product</h3>
                 <input value={packName} onChange={e => setPackName(e.target.value)} placeholder="name" />
                 <input value={packType} onChange={e => setPackType(e.target.value)} placeholder="pack type" />
                 <input value={packPrice} onChange={e => setPackPrice(e.target.value)} placeholder="price" />

@@ -46,12 +46,15 @@ export default function InventoryPage() {
     return (
         <div className="page">
             <h2>Inventory Management</h2>
+            <div className="info-box">
+            <h3>Current Inventory</h3>
             {items.map((p, i) => (
                 <p key={i}>{p.Product_Name}: {p.Quantity}</p>
             ))}
+            </div>
 
             <form onSubmit={restock}>
-                <p>restock</p>
+                <h3>Restock Product</h3>
                 <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
                 <input value={qty} onChange={e => setQty(e.target.value)} placeholder="qty" />
                 <button type="submit">restock</button>

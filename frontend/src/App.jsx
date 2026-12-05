@@ -24,7 +24,7 @@ export default function App() {
       <header className="header">
         <Link to="/" className="logo">
           <img src="/logo.png" alt="Card Shop Logo" className="logo-img" />
-          Card Shop
+          TC Express
         </Link>
         <nav className="topbar_right">
           {user ? (

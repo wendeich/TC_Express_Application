@@ -62,7 +62,8 @@ export default function TradesPage() {
         <div className="page">
             <h2>Trade Management</h2>
 
-            <h3>pending</h3>
+            <div className="info-box">
+            <h3>Pending Trades:</h3>
             {pending.length === 0 && <p>none</p>}
             {pending.map(t => (
                 <p key={t.Transaction_ID}>
@@ -71,9 +72,10 @@ export default function TradesPage() {
                     <button onClick={() => setTxnId(String(t.Transaction_ID))}>select</button>
                 </p>
             ))}
+            </div>
 
             <form onSubmit={createTrade}>
-                <p>create trade</p>
+                <h3>Create Trade</h3>
                 <input value={customerId} onChange={e => setCustomerId(e.target.value)} placeholder="customer id" />
                 <input value={inId} onChange={e => setInId(e.target.value)} placeholder="product in" />
                 <input value={outId} onChange={e => setOutId(e.target.value)} placeholder="product out (optional)" />
@@ -81,7 +83,7 @@ export default function TradesPage() {
                 <button type="submit">create</button>
             </form>
 
-            <p>selected txn: {txnId || "(none)"}</p>
+            <h3>Selected Transaction: {txnId || "(none)"}</h3>
             <input value={txnId} onChange={e => setTxnId(e.target.value)} placeholder="transaction id" />
             <button onClick={() => doAction("/approve", { approver_id: user.user_id })}>approve</button>
             <button onClick={() => doAction("/reject", { approver_id: user.user_id })}>reject</button>

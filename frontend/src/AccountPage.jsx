@@ -42,6 +42,7 @@ export default function AccountPage() {
     return (
         <div className="page">
             <h2>My Account</h2>
+            <div className="info-box">
             <p>{profile.F_Name} {profile.L_Name}</p>
             <p>{profile.Email}</p>
             <p>role: {profile.Role}</p>
@@ -55,6 +56,7 @@ export default function AccountPage() {
             </form>
             {msg && <p>{msg}</p>}
             {error && <p>{error}</p>}
+            </div>
         </div>
     );
 }

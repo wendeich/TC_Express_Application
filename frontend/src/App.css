@@ -59,10 +59,12 @@ a.card:hover {
   border-color: #ff9252;
 }
 
-.card-icon {
-  display: block;
-  font-size: 2.5rem;
+.card-icon-img {
+  height: 56px;
+  width: 56px;
+  object-fit: contain;     /* scales without stretching */
   margin-bottom: 0.5rem;
+  border-radius: 10%  
 }
 
 
@@ -72,6 +74,7 @@ body {
 }
 
 #root {
+  color: #5a4636;
   --text: #000000;
   --text-h: #1c1c1c;
   --border: #f0d5bf;
@@ -125,3 +128,50 @@ p { color: var(--text); }
 
 /* the highlight you get when you select text */
 ::selection { background: #ffb07a; color: #3b2a20; }
+
+/* ===== Theme controls to modify text boxes and buttons to be a bit cuter ===== */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: #fff;
+  color: #3b2a20;
+  border: 1px solid #e3c3a8;
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 0.9rem;
+  margin: 2px;
+}
+
+input::placeholder,
+textarea::placeholder { color: #a08b7a; }
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #ff8a3d;
+  box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.25);
+}
+
+button {
+  background: #ff8a3d;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 2px;
+}
+button:hover { background: #e87722; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.info-box { background: #fff; border: 1px solid #f0d5bf; border-radius: 8px;
+            padding: 0.75rem 1rem; margin: 1rem auto; max-width: 560px; }
+.rules-table { margin: 1rem auto; border-collapse: collapse; }
+.rules-table th, .rules-table td { padding: 0.4rem 0.9rem; border-bottom: 1px solid #f0d5bf; }
+form label { display: block; margin: 0.6rem 0; }
+form label small { display: block; opacity: 0.7; }
