@@ -73,14 +73,17 @@ export default function EmployeesPage() {
     return (
         <div className="page">
             <h2>Employee Administration</h2>
+            <div className="info-box">
+            <h3>Current Employees</h3>
             {employees.map(emp => (
                 <p key={emp.User_ID}>
                     #{emp.User_ID} {emp.F_Name} {emp.L_Name} ({emp.Role}) limit ${Number(emp.Approval_Limit).toFixed(2)}
                 </p>
             ))}
+            </div>
 
             <form onSubmit={addEmployee}>
-                <p>add employee</p>
+                <h3>Add Employee</h3>
                 <input value={fName} onChange={e => setFName(e.target.value)} placeholder="first" />
                 <input value={lName} onChange={e => setLName(e.target.value)} placeholder="last" />
                 <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="phone" />
@@ -95,12 +98,14 @@ export default function EmployeesPage() {
                 <button type="submit">add</button>
             </form>
 
+            
+            <h3>Update Approval Limit</h3>
             <form onSubmit={updateLimit}>
-                <p>edit approval limit</p>
                 <input value={editId} onChange={e => setEditId(e.target.value)} placeholder="user id" />
                 <input value={newLimit} onChange={e => setNewLimit(e.target.value)} placeholder="new limit" />
                 <button type="submit">update</button>
             </form>
+            
 
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}

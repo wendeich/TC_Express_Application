@@ -8,6 +8,37 @@
   padding: 1rem;
 }
 
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--text-h);
+  text-decoration: none;
+  color: #fff; 
+}
+.logo-img { 
+  height: 36px;
+  border-radius: 6px; 
+}
+.topbar_right { 
+  display: flex;
+  align-items: center; 
+  gap: 1rem; 
+  color: #ffceb0; 
+}
+.topbar_right a { color: #fc9f65; }
+.topbar_right span { color: #722c00; }
+
 .card {
   width: 200px;
   box-sizing: border-box;
@@ -25,11 +56,122 @@ a.card {
 }
 a.card:hover {
   transform: translateY(-2px);
-  border-color: var(--accent);
+  border-color: #ff9252;
 }
 
-.card-icon {
-  display: block;
-  font-size: 2.5rem;
+.card-icon-img {
+  height: 56px;
+  width: 56px;
+  object-fit: contain;     /* scales without stretching */
   margin-bottom: 0.5rem;
+  border-radius: 10%  
 }
+
+
+/* colors and shadows for the light theme */
+body {
+  background:#ffa770;
+}
+
+#root {
+  color: #5a4636;
+  --text: #000000;
+  --text-h: #1c1c1c;
+  --border: #f0d5bf;
+  background: #ffd0b1;
+  border-inline: 1px solid #ffa770;
+}
+
+.header {
+  background: #ff8a3d;
+  border-bottom: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.logo { color: #fff; }
+.logo-img { border-radius: 6px; }
+.topbar_right,
+.topbar_right a,
+.topbar_right span { color: #fff; }
+.topbar_right button {
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.topbar_right button:hover {
+  background: #fff;
+  color: #d9560b;
+}
+
+.card {
+  background: #fff;
+  border-color: #f0d5bf;
+  box-shadow: 0 1px 4px rgba(90, 70, 54, 0.12);
+}
+
+/* links on the page */
+a { color: #ff5e00; }
+a:hover { color: #ffddc6; }
+
+/* menu cards (they're links too) */
+a.card { color: var(--text-h); }
+.card h3 { color: var(--text-h); }
+
+/* paragraph text */
+p { color: var(--text); }
+
+/* the highlight you get when you select text */
+::selection { background: #ffb07a; color: #3b2a20; }
+
+/* ===== Theme controls to modify text boxes and buttons to be a bit cuter ===== */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  background: #fff;
+  color: #3b2a20;
+  border: 1px solid #e3c3a8;
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  font-size: 0.9rem;
+  margin: 2px;
+}
+
+input::placeholder,
+textarea::placeholder { color: #a08b7a; }
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #ff8a3d;
+  box-shadow: 0 0 0 3px rgba(255, 138, 61, 0.25);
+}
+
+button {
+  background: #ff8a3d;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 2px;
+}
+button:hover { background: #e87722; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.info-box { background: #fff; border: 1px solid #f0d5bf; border-radius: 8px;
+            padding: 0.75rem 1rem; margin: 1rem auto; max-width: 560px; }
+.rules-table { margin: 1rem auto; border-collapse: collapse; }
+.rules-table th, .rules-table td { padding: 0.4rem 0.9rem; border-bottom: 1px solid #f0d5bf; }
+form label { display: block; margin: 0.6rem 0; }
+form label small { display: block; opacity: 0.7; }

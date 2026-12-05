@@ -42,12 +42,14 @@ export default function ReturnsPage() {
     return (
         <div className="page">
             <h2>Returns</h2>
-
+            <div className="info-box">
+                <p>Lookup a sale by receipt number, then process a return for one or more items.</p>
+            </div>
             <form onSubmit={lookup}>
                 <input value={receipt} onChange={e => setReceipt(e.target.value)} placeholder="receipt no" />
                 <button type="submit">lookup</button>
             </form>
-
+            
             {sale && (
                 <div>
                     <p>sale #{sale.transaction.Transaction_ID} — already returned? {String(sale.already_returned)}</p>
@@ -60,7 +62,7 @@ export default function ReturnsPage() {
             )}
 
             <form onSubmit={processReturn}>
-                <p>process return</p>
+                <h3>Process Return</h3>
                 <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
                 <input value={qty} onChange={e => setQty(e.target.value)} placeholder="qty" />
                 <input value={reason} onChange={e => setReason(e.target.value)} placeholder="reason" />

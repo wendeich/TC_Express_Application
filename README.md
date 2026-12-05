@@ -110,3 +110,6 @@ Demand and Supply tiers above acts as guidelines for managers in setting valuati
 - 5-9 cards : 0.95
 - 10-24 : 0.90
 - 25+ cards : 0.85
+
+
+Icons sourced ethically from https://game-icons.net/

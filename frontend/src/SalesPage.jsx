@@ -65,16 +65,19 @@ export default function SalesPage() {
         <div className="page">
             <h2>Sale Processing</h2>
 
+            <div className="info-box">
             <form onSubmit={createSale}>
-                <p>create sale</p>
+                <h3>Create Sale</h3>
                 <input value={customerId} onChange={e => setCustomerId(e.target.value)} placeholder="customer id" />
                 <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
                 <input value={qty} onChange={e => setQty(e.target.value)} placeholder="qty" />
                 <button type="submit">create</button>
             </form>
+            </div>
 
+            <div className="info-box">
             <form onSubmit={completeSale}>
-                <p>complete sale</p>
+                <h3>Complete Sale</h3>
                 <input value={txnId} onChange={e => setTxnId(e.target.value)} placeholder="transaction id" />
                 <select value={payType} onChange={e => setPayType(e.target.value)}>
                     <option value="CASH">CASH</option>
@@ -84,12 +87,15 @@ export default function SalesPage() {
                 <input value={payAmt} onChange={e => setPayAmt(e.target.value)} placeholder="amount" />
                 <button type="submit">complete</button>
             </form>
+            </div>
 
+            <div className="info-box">
             <form onSubmit={voidTxn}>
-                <p>void pending</p>
+                <h3>Void Transaction</h3>
                 <input value={txnId} onChange={e => setTxnId(e.target.value)} placeholder="transaction id" />
                 <button type="submit">void</button>
             </form>
+            </div>
 
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}

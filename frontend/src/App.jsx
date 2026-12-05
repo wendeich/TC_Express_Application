@@ -21,15 +21,23 @@ export default function App() {
   
   return (
     <div>
-      <h1 className="page">Card Shop</h1>
+      <header className="header">
+        <Link to="/" className="logo">
+          <img src="/logo.png" alt="Card Shop Logo" className="logo-img" />
+          TC Express
+        </Link>
+        <nav className="topbar_right">
+          {user ? (
+            <>
+              <span>Welcome, {user.name}!</span>
+              <button onClick={logout}>Logout</button>
+            </>
+          ) : (
+            <Link to="/login">Login</Link>
+          )}
+        </nav>
+      </header>
 
-      {user && (
-        <p className="page">
-          {user.name} ({user.role}) <button onClick={logout}>Logout</button>
-        </p>
-      )}
-
-      <Link to="/">Home</Link>
 
       <Routes>
         <Route path="/login" element={<LoginPage />} />
