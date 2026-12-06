@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 
+function stockStatus(qty) {
+    if (qty === 0) return { text: "Out of Stock", cls: "stock-out" };
+    if (qty <= 2) return { text: "Low Stock", cls: "stock-low" };
+    return { text: "In Stock", cls: "stock-ok" };
+}
+
 export default function InventoryPage() {
     const { user } = useAuth();
     const [items, setItems] = useState([]);
@@ -48,26 +54,58 @@ export default function InventoryPage() {
             <h2>Inventory Management</h2>
             <div className="info-box">
             <h3>Current Inventory</h3>
-            {items.map((p, i) => (
-                <p key={i}>{p.Product_Name}: {p.Quantity}</p>
-            ))}
+                <table className="data-table">
+                    <thead>
+                        <tr><th>ID</th><th>Product</th><th>Quantity</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {items.map((p, i) => {
+                            const qty = Number(p.Quantity);
+                            const status = stockStatus(qty);
+                            return (
+                                <tr key={p.Product_ID}>
+                                    <td>{p.Product_ID}</td>
+                                    <td>{p.Product_Name}</td>
+                                    <td>{qty}</td>
+                                    <td><span className={`badge ${status.cls}`}>{status.text}</span></td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
             </div>
 
             <form onSubmit={restock}>
                 <h3>Restock Product</h3>
-                <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
-                <input value={qty} onChange={e => setQty(e.target.value)} placeholder="qty" />
-                <button type="submit">restock</button>
+                <label>Product ID
+                    <input value={productId} onChange={e => setProductId(e.target.value)} required />
+                </label>
+                <label>Quantity
+                    <input type="number" min="1" value={qty} onChange={e => setQty(e.target.value)} required />
+                </label>
+                <button type="submit">Restock</button>
+                <button type="button" onClick={loadHistory}>View history</button>
             </form>
 
-            <form onSubmit={loadHistory}>
-                <button type="submit">history for product id above</button>
-            </form>
-            {history.map(h => (
-                <p key={h.Update_ID}>
-                    #{h.Update_ID} product {h.Product_ID} change {h.Quantity_Change} @ {h.Update_Time}
-                </p>
-            ))}
+            {history.length > 0 && (
+                <table className="data-table">
+                    <thead>
+                        <tr><th>Update</th><th>Product</th><th>Change</th><th>When</th></tr>
+                    </thead>
+                    <tbody>
+                        {history.map(h => (
+                            <tr key={h.Update_ID}>
+                                <td>#{h.Update_ID}</td>
+                                <td>{h.Product_ID}</td>
+                                <td className={h.Quantity_Change > 0 ? "change-up" : "change-down"}>
+                                    {h.Quantity_Change > 0 ? "+" : ""}{h.Quantity_Change}
+                                </td>
+                                <td>{new Date(h.Update_Time).toLocaleString()}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
 
             {msg && <p>{msg}</p>}
             {error && <p>{error}</p>}
