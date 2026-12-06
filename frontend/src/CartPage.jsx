@@ -54,24 +54,37 @@ export default function CartPage() {
     if (error && !cart) return <p className="page">{error}</p>;
     if (!cart) return <p className="page">loading...</p>;
 
+    const items = cart.items || [];
+
     return (
         <div className="page">
             <h2>My Cart</h2>
+            <div className="info-box">
             {(cart.items || []).length === 0 && <p>cart empty</p>}
-            {(cart.items || []).map(item => (
-                <div key={item.Line_No}>
-                    <p>{item.Product_Name} x{item.Transaction_Quantity} @ ${Number(item.Unit_Price).toFixed(2)}</p>
-                    <button onClick={() => removeLine(item.Line_No)}>remove</button>
-                </div>
-            ))}
-            <p>total: ${Number(cart.total || 0).toFixed(2)}</p>
-
-            <form onSubmit={addItem}>
-                <input value={productId} onChange={e => setProductId(e.target.value)} placeholder="product id" />
-                <input value={qty} onChange={e => setQty(e.target.value)} placeholder="qty" />
-                <button type="submit">add</button>
-            </form>
-            {error && <p>{error}</p>}
+            {items.length === 0 ? (
+                <p>Your cart is empty.</p>
+            ) : (
+                <>
+                    <table className="data-table">
+                        <thead>
+                            <tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            {items.map(item => (
+                                <tr key={item.Line_No}>
+                                    <td>{item.Product_Name}</td>
+                                    <td>{item.Transaction_Quantity}</td>
+                                    <td>${Number(item.Unit_Price).toFixed(2)}</td>
+                                    <td>${(Number(item.Unit_Price) * item.Transaction_Quantity).toFixed(2)}</td>
+                                    <td><button onClick={() => removeLine(item.Line_No)}>Remove</button></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    <p><strong>Total: ${Number(cart.total || 0).toFixed(2)}</strong></p>
+                </>
+            )}
+            </div>
         </div>
     );
 }
