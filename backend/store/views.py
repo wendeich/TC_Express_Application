@@ -394,6 +394,34 @@ class CreateSaleView(APIView):
         return Response({"transaction_id": transaction_id, "total_amount": total},
                         status=status.HTTP_201_CREATED)
 
+    def get(self, request):
+        """ Lists sales; optional ?status=PENDING|COMPLETED|VOIDED """
+        status_filter = request.query_params.get("status")
+        sql = """
+            SELECT t.Transaction_ID, t.Customer_ID, t.Employee_ID,
+                CONCAT(u.F_Name, ' ', u.L_Name) AS Customer_Name,
+                t.Transaction_Date, t.Total_Amount, t.Status, t.Receipt_No,
+                EXISTS (SELECT 1 FROM TRANSACTION_RETURN r
+                        WHERE r.Sale_ID = t.Transaction_ID) AS Already_Returned,
+                (SELECT COALESCE(SUM(ti.Transaction_Quantity), 0)
+                    FROM TRANSACTION_ITEM ti
+                    WHERE ti.Transaction_ID = t.Transaction_ID) AS Item_Count
+            FROM STORE_TRANSACTION t
+            JOIN SALE s ON s.Transaction_ID = t.Transaction_ID
+            JOIN USER_ACCOUNT u ON u.User_ID = t.Customer_ID
+        """
+        params = []
+        if status_filter:
+            sql += " WHERE t.Status = %s"
+            params.append(status_filter.upper())
+        sql += " ORDER BY t.Transaction_Date DESC"
+
+        with connection.cursor() as cur:
+            cur.execute(sql, params)
+            cols = [c[0] for c in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        return Response(rows)
+
 class CompleteSaleView(APIView):
     """ POST /api/transactions/<id>/complete {"employee_id": {#},
         "payments": [{"payment_type": "CASH", "amount_paid": {#}} ...]}
