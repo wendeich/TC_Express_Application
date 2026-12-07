@@ -88,18 +88,37 @@ export default function CataloguePage() {
         <div className="page">
             <h2>Catalogue Management</h2>
 
-            <form onSubmit={search}>
-                <h3>TCGdex Search</h3>
-                <input value={name} onChange={e => setName(e.target.value)} placeholder="card name" />
-                <button type="submit">search</button>
-            </form>
-            {results.map((c, i) => (
-                <p key={i}>
-                    {c.name || c.card_name || JSON.stringify(c)}
-                    {c.id || c.external_id ? ` (${c.id || c.external_id})` : ""}
-                </p>
-            ))}
+            <div className="info-box wide">
+                <form onSubmit={search}>
+                    <h3>TCGdex Search</h3>
+                    <input value={name} onChange={e => setName(e.target.value)} placeholder="card name" />
+                    <button type="submit">search</button>
+                </form>
 
+                {results.length > 0 && (
+                    <div className="picker">
+                        <table className="data-table">
+                            <thead>
+                                <tr><th>Card</th><th>ID</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                {results.map((c, i) => {
+                                    const id = c.id || c.external_id;
+                                    return (
+                                        <tr key={i}>
+                                            <td>{c.name || c.card_name}</td>
+                                            <td>{id}</td>
+                                            <td><button type="button" onClick={() => setExternalId(id)}>Use</button></td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+            
+            <div className="info-box">
             <form onSubmit={importCard}>
                 <h3>Import Card</h3>
                 <input value={externalId} onChange={e => setExternalId(e.target.value)} placeholder="external id" />
@@ -127,7 +146,7 @@ export default function CataloguePage() {
                 <input value={packPrice} onChange={e => setPackPrice(e.target.value)} placeholder="price" />
                 <button type="submit">add pack</button>
             </form>
-
+            </div>
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}
         </div>
