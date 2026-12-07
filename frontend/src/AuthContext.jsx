@@ -27,13 +27,27 @@ export function AuthProvider({ children }) {
         localStorage.setItem("user", JSON.stringify(data));
     }
 
+    async function register(fields) {
+        const response = await fetch("/api/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(fields),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || "Registration failed");
+        }
+        setUser(data);
+        localStorage.setItem("user", JSON.stringify(data));
+    }
+
     function logout() {
         setUser(null);
         localStorage.removeItem("user");
     }
 
     return (
-        <AuthContext.Provider value={{ user, login, logout }}>
+        <AuthContext.Provider value={{ user, login, register, logout }}>
             {children}
         </AuthContext.Provider>
     );

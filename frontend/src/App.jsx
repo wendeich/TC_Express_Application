@@ -15,6 +15,7 @@ import InventoryPage from "./InventoryPage";
 import CataloguePage from "./CataloguePage";
 import EmployeesPage from "./EmployeesPage";
 import ValuationRulesPage from "./ValuationRulesPage";
+import RegisterPage from "./RegisterPage";
 
 export default function App() {
   const { user, logout } = useAuth();
@@ -64,6 +65,7 @@ export default function App() {
           <Gatekeeper roles={["manager"]}><EmployeesPage /></Gatekeeper>} />
         <Route path="/valuation-rules" element={
           <Gatekeeper roles={["manager"]}><ValuationRulesPage /></Gatekeeper>} />
+        <Route path="/register" element={<RegisterPage />} />
       </Routes>
     </div>
   );

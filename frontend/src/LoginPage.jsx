@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
 export default function LoginPage() {
@@ -46,6 +46,7 @@ export default function LoginPage() {
                 {loading ? "Logging in..." : "Login"}
             </button>
             {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <p>Don't have an account yet? <Link to="/register">Register here</Link></p>
         </form>
     );
 }
