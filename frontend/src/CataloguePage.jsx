@@ -15,6 +15,13 @@ export default function CataloguePage() {
     const [packPrice, setPackPrice] = useState("");
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
+    const [imported, setImported] = useState(null);
+    const [toast, setToast] = useState(null);
+
+    function showToast(message) {
+        setToast(message);
+        setTimeout(() => setToast(null), 2500);
+    }
 
     async function search(e) {
         e.preventDefault();
@@ -24,6 +31,10 @@ export default function CataloguePage() {
         if (!r.ok) { setError(d.error || "failed"); return; }
         setResults(d.results || []);
     }
+    
+    /* helper for card variant market value */
+    const suggested = v =>
+        v.market_value == null ? "" : Number(v.market_value).toFixed(2);
 
     async function importCard(e) {
         e.preventDefault();
@@ -36,6 +47,12 @@ export default function CataloguePage() {
         const d = await r.json();
         if (!r.ok) { setError(d.error || "failed"); return; }
         setResult(d);
+        setImported(d);
+        if (d.variants && d.variants.length === 1) {
+            const v = d.variants[0];
+            setVariantId(String(v.variant_id));
+            setPrice(suggested(v));
+        }
     }
 
     async function addCardProduct(e) {
@@ -49,6 +66,7 @@ export default function CataloguePage() {
         const d = await r.json();
         if (!r.ok) { setError(d.error || "failed"); return; }
         setResult(d);
+        showToast(`added product ${d.product_id}`);
     }
 
     async function updatePrice(e) {
@@ -87,24 +105,70 @@ export default function CataloguePage() {
     return (
         <div className="page">
             <h2>Catalogue Management</h2>
+            {toast && <div className="toast">{toast}</div>}
+            <div className="info-box wide">
+                <form onSubmit={search}>
+                    <h3>TCGdex Search</h3>
+                    <input value={name} onChange={e => setName(e.target.value)} placeholder="card name" />
+                    <button type="submit">search</button>
+                </form>
 
-            <form onSubmit={search}>
-                <h3>TCGdex Search</h3>
-                <input value={name} onChange={e => setName(e.target.value)} placeholder="card name" />
-                <button type="submit">search</button>
-            </form>
-            {results.map((c, i) => (
-                <p key={i}>
-                    {c.name || c.card_name || JSON.stringify(c)}
-                    {c.id || c.external_id ? ` (${c.id || c.external_id})` : ""}
-                </p>
-            ))}
-
+                {results.length > 0 && (
+                    <div className="picker">
+                        <table className="data-table">
+                            <thead>
+                                <tr><th>Card</th><th>ID</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                {results.map((c, i) => {
+                                    const id = c.id || c.external_id;
+                                    return (
+                                        <tr key={i}>
+                                            <td>{c.name || c.card_name}</td>
+                                            <td>{id}</td>
+                                            <td><button type="button" onClick={() => setExternalId(id)}>Use</button></td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+            
+            <div className="info-box">
             <form onSubmit={importCard}>
                 <h3>Import Card</h3>
-                <input value={externalId} onChange={e => setExternalId(e.target.value)} placeholder="external id" />
+                <label>External ID: 
+                    <input value={externalId} onChange={e => setExternalId(e.target.value)} placeholder="e.g. si1-1" />
+                </label>                
                 <button type="submit">import</button>
             </form>
+            {imported && imported.variants && (
+                <>
+                    <h4>Imported: {imported.card_name}</h4>
+                    <table className="data-table">
+                        <thead>
+                            <tr><th>Variant ID</th><th>Finish</th><th>Price</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            {imported.variants.map(v => (
+                                <tr key={v.variant_id}>
+                                    <td>{v.variant_id}</td>
+                                    <td>{v.finish}</td>
+                                    <td>{suggested(v)}</td>
+                                    <td>
+                                        <button type="button" onClick={() => {
+                                            setVariantId(String(v.variant_id));
+                                            setPrice(suggested(v));
+                                        }}>Use</button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </>
+            )}
 
             <form onSubmit={addCardProduct}>
                 <h3>Add Card as Product</h3>
@@ -127,6 +191,7 @@ export default function CataloguePage() {
                 <input value={packPrice} onChange={e => setPackPrice(e.target.value)} placeholder="price" />
                 <button type="submit">add pack</button>
             </form>
+            </div>
 
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}

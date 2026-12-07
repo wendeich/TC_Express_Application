@@ -53,6 +53,9 @@ export default function ValuationRulesPage() {
                 <p>Demand: High 1.10 | Normal 1.00 | Low 0.90</p>
                 <p>Supply: 0-2 Copies 1.10 | 3-5 Copies 1.00 | 6+ Copies 0.90</p>
             </div>
+
+            <div className="info-box wide">
+                <h3>Current Rules</h3>
             <table className="rules-table">
                 <thead>
                     <tr><th>Rule</th><th>Margin</th><th>Demand</th><th>Supply</th><th>Offer on ${EXAMPLE_PRICE.toFixed(2)}</th><th></th></tr>
@@ -79,6 +82,7 @@ export default function ValuationRulesPage() {
                     })}
                 </tbody>
             </table>
+            </div>
 
             <form onSubmit={addRule}>
                 <h3>Add Rule</h3>
