@@ -73,36 +73,66 @@ export default function EmployeesPage() {
     return (
         <div className="page">
             <h2>Employee Administration</h2>
-            <div className="info-box">
-            <h3>Current Employees</h3>
-            {employees.map(emp => (
-                <p key={emp.User_ID}>
-                    #{emp.User_ID} {emp.F_Name} {emp.L_Name} ({emp.Role}) limit ${Number(emp.Approval_Limit).toFixed(2)}
-                </p>
-            ))}
+            <div className="info-box wide">
+                <h3>Current Employees</h3>
+                <table className="data-table">
+                    <thead>
+                        <tr><th>ID</th><th>Name</th><th>Role</th><th>Approval limit</th></tr>
+                    </thead>
+                    <tbody>
+                        {employees.map(emp => (
+                            <tr key={emp.User_ID}>
+                                <td>{emp.User_ID}</td>
+                                <td>{emp.F_Name} {emp.L_Name}</td>
+                                <td>{emp.Role}</td>
+                                <td>${Number(emp.Approval_Limit).toFixed(2)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </div>
 
             <form onSubmit={addEmployee}>
                 <h3>Add Employee</h3>
-                <input value={fName} onChange={e => setFName(e.target.value)} placeholder="first" />
-                <input value={lName} onChange={e => setLName(e.target.value)} placeholder="last" />
-                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="phone" />
-                <input value={email} onChange={e => setEmail(e.target.value)} placeholder="email" />
-                <input value={password} onChange={e => setPassword(e.target.value)} placeholder="password" />
-                <input value={empNum} onChange={e => setEmpNum(e.target.value)} placeholder="employee num" />
-                <select value={role} onChange={e => setRole(e.target.value)}>
-                    <option value="clerk">clerk</option>
-                    <option value="manager">manager</option>
-                </select>
-                <input value={limit} onChange={e => setLimit(e.target.value)} placeholder="approval limit" />
+                <label>First name
+                    <input value={fName} onChange={e => setFName(e.target.value)} />
+                </label>
+                <label>Last name
+                    <input value={lName} onChange={e => setLName(e.target.value)} />
+                </label>
+                <label>Phone
+                    <input value={phone} onChange={e => setPhone(e.target.value)} />
+                </label>
+                <label>Email
+                    <input value={email} onChange={e => setEmail(e.target.value)} />
+                </label>
+                <label>Password
+                    <input value={password} onChange={e => setPassword(e.target.value)} />
+                </label>
+                <label>Employee number
+                    <input value={empNum} onChange={e => setEmpNum(e.target.value)} />
+                </label>
+                <label>Role
+                    <select value={role} onChange={e => setRole(e.target.value)}>
+                        <option value="clerk">clerk</option>
+                        <option value="manager">manager</option>
+                    </select>
+                </label>
+                <label>Approval limit ($)
+                    <input value={limit} onChange={e => setLimit(e.target.value)} />
+                </label>
                 <button type="submit">add</button>
             </form>
 
             
             <h3>Update Approval Limit</h3>
             <form onSubmit={updateLimit}>
-                <input value={editId} onChange={e => setEditId(e.target.value)} placeholder="user id" />
-                <input value={newLimit} onChange={e => setNewLimit(e.target.value)} placeholder="new limit" />
+                <label>Employee ID
+                    <input value={editId} onChange={e => setEditId(e.target.value)} />
+                </label>
+                <label>New limit ($)
+                    <input value={newLimit} onChange={e => setNewLimit(e.target.value)} />
+                </label>
                 <button type="submit">update</button>
             </form>
             
