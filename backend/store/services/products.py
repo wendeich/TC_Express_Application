@@ -2,6 +2,7 @@ from django.db import connection, transaction
 # decimal matches our DB Values ex; DECIMAL(10, 2)
 from decimal import Decimal, InvalidOperation
 import store.constants as constants
+from store import tcgdex
 
 class ProductError(ValueError):
     """ Bad product data was provided """
@@ -34,7 +35,7 @@ def add_card_as_product(variant_id, price, grading_company=None, grade=None, ima
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
             # looks up card in database
-            "SELECT c.Card_Name, s.Set_Name, c.Collector_Number, v.Finish "
+            "SELECT c.Card_Name, s.Set_Name, c.Collector_Number, v.Finish, c.External_ID "
             "FROM CARD_VARIANT v JOIN CARD c ON c.Card_ID = v.Card_ID "
             "JOIN CARD_SET s ON s.Set_Code = c.Set_Code WHERE v.Variant_ID = %s",
             [variant_id]
@@ -43,12 +44,19 @@ def add_card_as_product(variant_id, price, grading_company=None, grade=None, ima
         if row is None:
             raise VariantNotFoundError(f"Variant_ID {variant_id} not found in database")
         
-        card_name, set_name, collector_number, finish = row
+        card_name, set_name, collector_number, finish, external_id = row
         # naming example "Charizard - Base Set #4 (Holofoil) PSA 10"
         product_name = f"{card_name} - {set_name} #{collector_number} ({finish})"
         if grading_company and grade:
             # adds grading company and grade to product name, stripping trailing zeros and decimals
             product_name += f" {grading_company} {str(grade).rstrip('0').rstrip('.')}" 
+
+        if not image_url and external_id:
+            # if no image_url provided, try to get it from TCGdex API
+            try:
+                image_url = tcgdex.get_card(external_id).get("image_url")
+            except tcgdex.APIError:
+                image_url = None
 
         cursor.execute(
             # insert into PRODUCT table, initial quanity set to 0
