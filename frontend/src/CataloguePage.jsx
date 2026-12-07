@@ -16,6 +16,12 @@ export default function CataloguePage() {
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
     const [imported, setImported] = useState(null);
+    const [toast, setToast] = useState(null);
+
+    function showToast(message) {
+        setToast(message);
+        setTimeout(() => setToast(null), 2500);
+    }
 
     async function search(e) {
         e.preventDefault();
@@ -60,6 +66,7 @@ export default function CataloguePage() {
         const d = await r.json();
         if (!r.ok) { setError(d.error || "failed"); return; }
         setResult(d);
+        showToast(`added product ${d.product_id}`);
     }
 
     async function updatePrice(e) {
@@ -98,7 +105,7 @@ export default function CataloguePage() {
     return (
         <div className="page">
             <h2>Catalogue Management</h2>
-
+            {toast && <div className="toast">{toast}</div>}
             <div className="info-box wide">
                 <form onSubmit={search}>
                     <h3>TCGdex Search</h3>

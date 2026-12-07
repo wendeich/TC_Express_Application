@@ -15,6 +15,12 @@ export default function SalesPage() {
     const [filter, setFilter] = useState("PENDING");
     const [inventory, setInventory] = useState([]);
     const [search, setSearch] = useState("");
+    const [toast, setToast] = useState(null);
+
+    function showToast(message) {
+        setToast(message);
+        setTimeout(() => setToast(null), 2500);
+    }
 
     function loadInventory() {
         fetch("/api/inventory")
@@ -70,7 +76,9 @@ export default function SalesPage() {
         const d = await r.json();
         if (!r.ok) { setError(d.error || "failed"); return; }
         setResult(d);
+        showToast("Sale approved!");
         loadSales();
+        loadInventory();
     }
 
     async function voidTxn(e) {
@@ -94,9 +102,10 @@ export default function SalesPage() {
     return (
         <div className="page">
             <h2>Sale Processing</h2>
-
+            {toast && <div className="toast">{toast}</div>}
             <div className="info-box">
                 <h3>Sales</h3>
+                <p>Processing a sale fills in the fields under "Complete Sale".</p>
                 <select value={filter} onChange={e => setFilter(e.target.value)}>
                     <option value="PENDING">PENDING</option>
                     <option value="COMPLETED">COMPLETED</option>
