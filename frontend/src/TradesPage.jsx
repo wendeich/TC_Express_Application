@@ -148,6 +148,10 @@ async function doAction(path, extra = {}) {
         "/complete": "Trade completed!",
     };
     if (messages[path]) showToast(messages[path]);
+    if (path === "/complete" || path === "/reject") {
+        setTxnId("");
+        setPayAmt("0");
+    }
     loadPending();
     loadProducts();
 }
@@ -273,7 +277,7 @@ async function doAction(path, extra = {}) {
                         {" · "}Offer: ${Number(details.trade.Offer_Amount).toFixed(2)}
                         {" · "}Status: {details.trade.Approval_Status}
                     </p>
-                    {details.trade.Approval_Status === "APPROVED" && <p>Approved. Ready to complete.</p>}
+                    {details.trade.Approval_Status === "APPROVED" && <p>Ready to complete!</p>}
                     <table className="data-table">
                         <thead>
                             <tr><th>Direction</th><th>Product</th><th>Qty</th></tr>
