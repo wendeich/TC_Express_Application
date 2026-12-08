@@ -106,12 +106,12 @@ export default function ReturnsPage() {
                     </table>
                 </div>
             </div>
-
+            <div className="info-box">   
             <form onSubmit={lookup}>
                 <input value={receipt} onChange={e => setReceipt(e.target.value)} placeholder="or type a receipt no" />
                 <button type="submit">lookup</button>
             </form>
-
+                         
             {sale && (
                 <form onSubmit={processReturn}>
                     <h3>Return items from sale #{sale.transaction.Transaction_ID}</h3>
@@ -140,7 +140,7 @@ export default function ReturnsPage() {
                     <button type="submit">Process return</button>
                 </form>
             )}
-
+            </div>
 
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}

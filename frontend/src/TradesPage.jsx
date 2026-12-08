@@ -305,7 +305,6 @@ async function doAction(path, extra = {}) {
             <label>Customer pays ($)
                 <input value={payAmt} onChange={e => setPayAmt(e.target.value)} />
             </label>
-            <p>Leave at 0 if the store is paying the customer. Only enter an amount if the customer owes money.</p>
             {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
             {error && <p>{error}</p>}
         </div>

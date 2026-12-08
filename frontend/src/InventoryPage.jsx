@@ -86,26 +86,29 @@ export default function InventoryPage() {
                 <button type="submit">Restock</button>
                 <button type="button" onClick={loadHistory}>View history</button>
             </form>
-
-            {history.length > 0 && (
-                <table className="data-table">
-                    <thead>
-                        <tr><th>Update</th><th>Product</th><th>Change</th><th>When</th></tr>
-                    </thead>
-                    <tbody>
-                        {history.map(h => (
-                            <tr key={h.Update_ID}>
-                                <td>#{h.Update_ID}</td>
-                                <td>{h.Product_ID}</td>
-                                <td className={h.Quantity_Change > 0 ? "change-up" : "change-down"}>
-                                    {h.Quantity_Change > 0 ? "+" : ""}{h.Quantity_Change}
-                                </td>
-                                <td>{new Date(h.Update_Time).toLocaleString()}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
+            <div className="info-box">
+                <h3>Restock History</h3>
+                <p>View the history of restocks for a product by entering its ID and clicking "View history".</p>    
+                {history.length > 0 && (
+                    <table className="data-table">
+                        <thead>
+                            <tr><th>Update</th><th>Product</th><th>Change</th><th>When</th></tr>
+                        </thead>
+                        <tbody>
+                            {history.map(h => (
+                                <tr key={h.Update_ID}>
+                                    <td>#{h.Update_ID}</td>
+                                    <td>{h.Product_ID}</td>
+                                    <td className={h.Quantity_Change > 0 ? "change-up" : "change-down"}>
+                                        {h.Quantity_Change > 0 ? "+" : ""}{h.Quantity_Change}
+                                    </td>
+                                    <td>{new Date(h.Update_Time).toLocaleString()}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
 
             {msg && <p>{msg}</p>}
             {error && <p>{error}</p>}
