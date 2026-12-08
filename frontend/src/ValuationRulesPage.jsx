@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import ErrorBox from "./ErrorBox";
 
 const EXAMPLE_PRICE = 100;
 
@@ -56,32 +57,32 @@ export default function ValuationRulesPage() {
 
             <div className="info-box wide">
                 <h3>Current Rules</h3>
-            <table className="rules-table">
-                <thead>
-                    <tr><th>Rule</th><th>Margin</th><th>Demand</th><th>Supply</th><th>Offer on ${EXAMPLE_PRICE.toFixed(2)}</th><th></th></tr>
-                </thead>
-                <tbody>
-                    
-                    {rules.map(rule => {
-                        const m = Number(rule.Base_Margin);
-                        const d = Number(rule.Demand_Multiplier);
-                        const s = Number(rule.Supply_Multiplier);
+                <table className="rules-table">
+                    <thead>
+                        <tr><th>Rule</th><th>Margin</th><th>Demand</th><th>Supply</th><th>Offer on ${EXAMPLE_PRICE.toFixed(2)}</th><th></th></tr>
+                    </thead>
+                    <tbody>
                         
-                        
+                        {rules.map(rule => {
+                            const m = Number(rule.Base_Margin);
+                            const d = Number(rule.Demand_Multiplier);
+                            const s = Number(rule.Supply_Multiplier);
+                            
+                            
 
-                        return (
-                            <tr key={rule.Rule_ID}>
-                                <td>#{rule.Rule_ID}</td>
-                                <td>{+(m * 100).toFixed(1)}%</td>
-                                <td>{d.toFixed(2)}</td>
-                                <td>{s.toFixed(2)}</td>
-                                <td>${offer(EXAMPLE_PRICE, m, d, s).toFixed(2)}</td>
-                                <td>{rule.Is_Default && <strong>Default</strong>}</td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+                            return (
+                                <tr key={rule.Rule_ID}>
+                                    <td>#{rule.Rule_ID}</td>
+                                    <td>{+(m * 100).toFixed(1)}%</td>
+                                    <td>{d.toFixed(2)}</td>
+                                    <td>{s.toFixed(2)}</td>
+                                    <td>${offer(EXAMPLE_PRICE, m, d, s).toFixed(2)}</td>
+                                    <td>{rule.Is_Default && <strong>Default</strong>}</td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
             </div>
 
             <form onSubmit={addRule}>
@@ -106,8 +107,7 @@ export default function ValuationRulesPage() {
                 <p>Preview Offer Ex.: A $100 Card → ${preview.toFixed(2)} offer</p>
             )}
 
-            {/* {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
-            {error && <p>{error}</p>} */}
+            {error && <ErrorBox message={error} onClose={() => setError(null)} />}
         </div>
     );
 }

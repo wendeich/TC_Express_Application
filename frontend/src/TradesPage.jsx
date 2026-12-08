@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import ErrorBox from "./ErrorBox";
 
 export default function TradesPage() {
     const { user } = useAuth();
@@ -305,8 +306,7 @@ async function doAction(path, extra = {}) {
             <label>Customer pays ($)
                 <input value={payAmt} onChange={e => setPayAmt(e.target.value)} />
             </label>
-            {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
-            {error && <p>{error}</p>}
+            {error && <ErrorBox message={error} onClose={() => setError(null)} />}
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import ErrorBox from "./ErrorBox";
 
 export default function SalesPage() {
     const { user } = useAuth();
@@ -205,8 +206,7 @@ export default function SalesPage() {
             </form>
             </div>
 
-            {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
-            {error && <p>{error}</p>}
+            {error && <ErrorBox message={error} onClose={() => setError(null)} />}
         </div>
     );
 }

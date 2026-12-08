@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
+import ErrorBox from "./ErrorBox";
 
 function stockStatus(qty) {
     if (qty === 0) return { text: "Out of Stock", cls: "stock-out" };
@@ -110,8 +111,7 @@ export default function InventoryPage() {
                 )}
             </div>
 
-            {msg && <p>{msg}</p>}
-            {error && <p>{error}</p>}
+            {error && <ErrorBox message={error} onClose={() => setError(null)} />}
         </div>
     );
 }
