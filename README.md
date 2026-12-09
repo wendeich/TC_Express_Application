@@ -111,5 +111,15 @@ Demand and Supply tiers above acts as guidelines for managers in setting valuati
 - 10-24 : 0.90
 - 25+ cards : 0.85
 
+### Sample Logins! 
+Use these to login to the website:
+
+User_ID	    Role	        Login (email)	                Pass_Hash (Password)
+1	        Customer	    mark.cawili@example.com	        placeholder_hash1
+2	        Customer	    jensen.huang@example.com	    placeholder_hash2
+3	        Customer	    poke.mon@example.com	        placeholder_hash3
+4	        Manager	        ma.gic@cardshop.ca	            placeholder_hash4
+5	        Clerk	        big.chungus@example.com	        placeholder_hash5
+6	        Clerk	        mochi.icecream@cardshop.ca	    placeholder_hash6
 
 Icons sourced ethically from https://game-icons.net/
